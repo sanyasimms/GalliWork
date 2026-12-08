@@ -2,7 +2,7 @@
 
 GalliWork is a planned mobile-first progressive web app (PWA) for discovering and booking trusted neighborhood service providers. It connects residents with local workers such as ironing vendors, tailors, plumbers, electricians, maids, and carpenters—with a focus on recurring small tasks and zero platform commission.
 
-> **Project status:** MVP development has started with the FastAPI backend health endpoint. Other features described below are planned and may not yet be implemented.
+> **Project status:** MVP development has started with a FastAPI backend, a health endpoint, and initial local SQL user persistence. Other features described below are planned and may not yet be implemented.
 
 ## The problem
 
