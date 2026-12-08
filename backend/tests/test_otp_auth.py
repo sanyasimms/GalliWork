@@ -31,9 +31,15 @@ class FakeOtpSender:
     def send_otp(self, phone: str, code: str) -> None:
         self.sent_codes.append((phone, code))
 
+    def verify_otp(self, phone: str, code: str) -> bool:
+        return (phone, code) in self.sent_codes
+
 
 class UnavailableOtpSender:
     def send_otp(self, phone: str, code: str) -> None:
+        raise OtpDeliveryError("not configured")
+
+    def verify_otp(self, phone: str, code: str) -> bool:
         raise OtpDeliveryError("not configured")
 
 

@@ -26,6 +26,11 @@ from app.services.otp import (
     ProfileRequired,
     UnconfiguredOtpSender,
 )
+from app.services.twilio_verify import (
+    TwilioVerifyConfig,
+    TwilioVerifyConfigurationError,
+    TwilioVerifyOtpSender,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -69,7 +74,14 @@ class AuthenticatedSession:
 
 
 def get_otp_sender() -> OtpSender:
-    return UnconfiguredOtpSender()
+    try:
+        config = TwilioVerifyConfig.from_environment()
+    except TwilioVerifyConfigurationError as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Twilio Verify is not configured.",
+        ) from error
+    return TwilioVerifyOtpSender(config)
 
 
 def get_otp_pepper() -> bytes:
@@ -171,6 +183,11 @@ def verify_otp(
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many incorrect codes. Request a new code.",
+        ) from error
+    except OtpDeliveryError as error:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="OTP verification service is unavailable.",
         ) from error
     except ProfileRequired as error:
         raise HTTPException(

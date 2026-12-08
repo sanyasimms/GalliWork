@@ -26,9 +26,14 @@ class OtpDeliveryError(Exception):
 class OtpSender(Protocol):
     def send_otp(self, phone: str, code: str) -> None: ...
 
+    def verify_otp(self, phone: str, code: str) -> bool: ...
+
 
 class UnconfiguredOtpSender:
     def send_otp(self, phone: str, code: str) -> None:
+        raise OtpDeliveryError("OTP delivery is not configured.")
+
+    def verify_otp(self, phone: str, code: str) -> bool:
         raise OtpDeliveryError("OTP delivery is not configured.")
 
 
@@ -147,35 +152,10 @@ class OtpAuthService:
             raise OtpAttemptsExceeded
 
         if not hmac.compare_digest(expected_hash, self._hash(phone, code)):
-            with self.connection:
-                self.connection.execute("BEGIN IMMEDIATE")
-                updated = self.connection.execute(
-                    """
-                    UPDATE otp_challenges
-                    SET failed_attempts = failed_attempts + 1
-                    WHERE phone = ? AND code_hash = ? AND expires_at > ?
-                    """,
-                    (phone, expected_hash, now),
-                )
-                if updated.rowcount != 1:
-                    raise InvalidOtp
-                current = self.connection.execute(
-                    """
-                    SELECT failed_attempts FROM otp_challenges
-                    WHERE phone = ? AND code_hash = ?
-                    """,
-                    (phone, expected_hash),
-                ).fetchone()
-                if current is None:
-                    raise InvalidOtp
-                failed_attempts = int(current["failed_attempts"])
-                if failed_attempts >= OTP_MAX_ATTEMPTS:
-                    self.connection.execute(
-                        "DELETE FROM otp_challenges WHERE phone = ? AND code_hash = ?",
-                        (phone, expected_hash),
-                    )
-            if failed_attempts >= OTP_MAX_ATTEMPTS:
-                raise OtpAttemptsExceeded
+            self._record_failed_attempt(phone, expected_hash, now)
+            raise InvalidOtp
+        if not self.sender.verify_otp(phone, code):
+            self._record_failed_attempt(phone, expected_hash, now)
             raise InvalidOtp
 
         user = get_user_by_phone(self.connection, phone)
@@ -246,6 +226,42 @@ class OtpAuthService:
                 (self._hash_token(token),),
             )
         return deleted.rowcount == 1
+
+    def _record_failed_attempt(
+        self,
+        phone: str,
+        code_hash: str,
+        now: int,
+    ) -> None:
+        with self.connection:
+            self.connection.execute("BEGIN IMMEDIATE")
+            updated = self.connection.execute(
+                """
+                UPDATE otp_challenges
+                SET failed_attempts = failed_attempts + 1
+                WHERE phone = ? AND code_hash = ? AND expires_at > ?
+                """,
+                (phone, code_hash, now),
+            )
+            if updated.rowcount != 1:
+                raise InvalidOtp
+            current = self.connection.execute(
+                """
+                SELECT failed_attempts FROM otp_challenges
+                WHERE phone = ? AND code_hash = ?
+                """,
+                (phone, code_hash),
+            ).fetchone()
+            if current is None:
+                raise InvalidOtp
+            failed_attempts = int(current["failed_attempts"])
+            if failed_attempts >= OTP_MAX_ATTEMPTS:
+                self.connection.execute(
+                    "DELETE FROM otp_challenges WHERE phone = ? AND code_hash = ?",
+                    (phone, code_hash),
+                )
+        if failed_attempts >= OTP_MAX_ATTEMPTS:
+            raise OtpAttemptsExceeded
 
     def _hash(self, phone: str, code: str) -> str:
         return hmac.new(
