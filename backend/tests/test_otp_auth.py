@@ -102,6 +102,12 @@ class OtpAuthServiceTests(unittest.TestCase):
         self.assertEqual(session["expires_at"], self.now + 30 * 24 * 60 * 60)
         self.assertEqual(result.user.phone, PHONE)
         self.assertEqual(result.user.role, UserRole.CUSTOMER)
+        self.assertEqual(
+            self.service.get_user_for_session(result.access_token),
+            result.user,
+        )
+        self.assertTrue(self.service.revoke_session(result.access_token))
+        self.assertIsNone(self.service.get_user_for_session(result.access_token))
         with self.assertRaises(InvalidOtp):
             self.service.verify_otp(
                 phone=PHONE,
@@ -109,6 +115,19 @@ class OtpAuthServiceTests(unittest.TestCase):
                 name=None,
                 role=None,
             )
+
+    def test_expired_session_cannot_authenticate(self) -> None:
+        self.service.request_otp(PHONE)
+        result = self.service.verify_otp(
+            phone=PHONE,
+            code=self.sender.sent_codes[0][1],
+            name="Asha",
+            role=UserRole.CUSTOMER,
+        )
+        self.now += 30 * 24 * 60 * 60 + 1
+
+        self.assertIsNone(self.service.get_user_for_session(result.access_token))
+        self.assertFalse(self.service.revoke_session("invalid-token"))
 
     def test_incorrect_code_is_limited_after_five_attempts(self) -> None:
         self.service.request_otp(PHONE)
@@ -206,11 +225,28 @@ class OtpEndpointTests(unittest.TestCase):
                     "role": "CUSTOMER",
                 },
             )
+            token = verify_response.json()["access_token"]
+            user_response = client.get(
+                "/api/auth/me",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            logout_response = client.post(
+                "/api/auth/logout",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            revoked_response = client.get(
+                "/api/auth/me",
+                headers={"Authorization": f"Bearer {token}"},
+            )
 
         self.assertEqual(send_response.status_code, 200)
         self.assertEqual(verify_response.status_code, 200)
         self.assertEqual(verify_response.json()["user"]["phone"], PHONE)
         self.assertEqual(verify_response.json()["token_type"], "bearer")
+        self.assertEqual(user_response.status_code, 200)
+        self.assertEqual(user_response.json()["phone"], PHONE)
+        self.assertEqual(logout_response.status_code, 204)
+        self.assertEqual(revoked_response.status_code, 401)
 
     def test_otp_delivery_unavailable_returns_service_unavailable(self) -> None:
         app.dependency_overrides.pop(get_otp_sender)
@@ -232,3 +268,15 @@ class OtpEndpointTests(unittest.TestCase):
                 )
 
         self.assertEqual(response.status_code, 503)
+
+    def test_current_user_requires_a_valid_bearer_token(self) -> None:
+        with TestClient(app) as client:
+            response = client.get("/api/auth/me")
+            invalid_token_response = client.get(
+                "/api/auth/me",
+                headers={"Authorization": "Bearer invalid"},
+            )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.headers["www-authenticate"], "Bearer")
+        self.assertEqual(invalid_token_response.status_code, 401)

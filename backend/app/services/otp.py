@@ -227,6 +227,26 @@ class OtpAuthService:
             user=user,
         )
 
+    def get_user_for_session(self, token: str) -> User | None:
+        row = self.connection.execute(
+            """
+            SELECT users.*
+            FROM auth_sessions
+            JOIN users ON users.id = auth_sessions.user_id
+            WHERE auth_sessions.token_hash = ? AND auth_sessions.expires_at > ?
+            """,
+            (self._hash_token(token), self.clock()),
+        ).fetchone()
+        return User.from_row(row) if row is not None else None
+
+    def revoke_session(self, token: str) -> bool:
+        with self.connection:
+            deleted = self.connection.execute(
+                "DELETE FROM auth_sessions WHERE token_hash = ?",
+                (self._hash_token(token),),
+            )
+        return deleted.rowcount == 1
+
     def _hash(self, phone: str, code: str) -> str:
         return hmac.new(
             self.pepper,
