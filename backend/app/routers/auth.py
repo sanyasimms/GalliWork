@@ -1,13 +1,21 @@
 import os
 import sqlite3
+from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Response,
+    status,
+)
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from app.database import get_db
-from app.models import UserRole
+from app.models import User, UserRole
 from app.services.otp import (
     InvalidOtp,
     OtpAttemptsExceeded,
@@ -20,6 +28,7 @@ from app.services.otp import (
 )
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 class PhoneRequest(BaseModel):
@@ -53,21 +62,71 @@ class AuthResponse(BaseModel):
     user: UserResponse
 
 
+@dataclass(frozen=True)
+class AuthenticatedSession:
+    token: str
+    user: User
+
+
 def get_otp_sender() -> OtpSender:
     return UnconfiguredOtpSender()
 
 
-def get_auth_service(
-    connection: sqlite3.Connection = Depends(get_db),
-    sender: OtpSender = Depends(get_otp_sender),
-) -> OtpAuthService:
+def get_otp_pepper() -> bytes:
     pepper = os.getenv("OTP_PEPPER")
     if pepper is None or len(pepper.encode()) < 32:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="OTP authentication is not configured.",
         )
-    return OtpAuthService(connection, sender, pepper.encode())
+    return pepper.encode()
+
+
+def get_auth_service(
+    connection: sqlite3.Connection = Depends(get_db),
+    sender: OtpSender = Depends(get_otp_sender),
+    pepper: bytes = Depends(get_otp_pepper),
+) -> OtpAuthService:
+    return OtpAuthService(connection, sender, pepper)
+
+
+def get_session_service(
+    connection: sqlite3.Connection = Depends(get_db),
+    pepper: bytes = Depends(get_otp_pepper),
+) -> OtpAuthService:
+    return OtpAuthService(connection, UnconfiguredOtpSender(), pepper)
+
+
+def get_authenticated_session(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    service: OtpAuthService = Depends(get_session_service),
+) -> AuthenticatedSession:
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="A valid bearer token is required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    user = service.get_user_for_session(credentials.credentials)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="The bearer token is invalid or expired.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return AuthenticatedSession(token=credentials.credentials, user=user)
+
+
+def to_user_response(user: User) -> UserResponse:
+    return UserResponse(
+        id=user.id,
+        name=user.name,
+        phone=user.phone,
+        role=user.role,
+        locality=user.locality,
+        gate_instructions=user.gate_instructions,
+        created_at=user.created_at,
+    )
 
 
 @router.post("/send-otp", response_model=OtpSentResponse)
@@ -122,13 +181,21 @@ def verify_otp(
     return AuthResponse(
         access_token=result.access_token,
         expires_at=result.expires_at,
-        user=UserResponse(
-            id=result.user.id,
-            name=result.user.name,
-            phone=result.user.phone,
-            role=result.user.role,
-            locality=result.user.locality,
-            gate_instructions=result.user.gate_instructions,
-            created_at=result.user.created_at,
-        ),
+        user=to_user_response(result.user),
     )
+
+
+@router.get("/me", response_model=UserResponse)
+def get_current_user(
+    session: AuthenticatedSession = Depends(get_authenticated_session),
+) -> UserResponse:
+    return to_user_response(session.user)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    session: AuthenticatedSession = Depends(get_authenticated_session),
+    service: OtpAuthService = Depends(get_session_service),
+) -> Response:
+    service.revoke_session(session.token)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
