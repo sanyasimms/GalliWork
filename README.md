@@ -1,6 +1,6 @@
 # GalliWork
 
-GalliWork is a planned mobile-first progressive web app (PWA) for discovering and booking trusted neighborhood service providers. It connects residents with local workers such as ironing vendors, tailors, plumbers, electricians, maids, and carpenters—with a focus on recurring small tasks and zero platform commission.
+GalliWork is a planned responsive website for discovering and booking trusted neighborhood service providers. It connects residents with local workers such as ironing vendors, tailors, plumbers, electricians, maids, and carpenters—with a focus on recurring small tasks and zero platform commission. The current project scope is a website accessed in a browser; native mobile apps and installable PWA features are out of scope for now.
 
 > **Project status:** MVP development has started with a FastAPI backend, local SQL user persistence, and Twilio Verify phone OTP integration. SMS delivery requires Twilio credentials; other features described below are planned.
 
@@ -21,7 +21,7 @@ Finding reliable nearby help often depends on word of mouth, while independent n
 
 | Area | Technologies |
 | --- | --- |
-| Frontend | React, HTML, CSS, JavaScript, PWA |
+| Frontend | React, HTML, CSS, JavaScript |
 | Backend | Python, FastAPI |
 | Data | MongoDB and SQL (PostgreSQL or MySQL) |
 | Packaging and testing | Docker, Postman |
@@ -30,7 +30,7 @@ Finding reliable nearby help often depends on word of mouth, while independent n
 ## Architecture overview
 
 ```text
-React PWA
+React website
    │ REST / JSON
    ▼
 FastAPI backend
