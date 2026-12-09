@@ -104,6 +104,14 @@ class DatabaseMigrationTests(unittest.TestCase):
                 "SELECT * FROM job_orders WHERE id = ?",
                 (order_id,),
             ).fetchone()
+            migrated_worker = connection.execute(
+                """
+                SELECT sms_notifications_enabled
+                FROM worker_profiles
+                WHERE user_id = ?
+                """,
+                (worker_id,),
+            ).fetchone()
             columns = {
                 row["name"]
                 for row in connection.execute(
@@ -138,6 +146,7 @@ class DatabaseMigrationTests(unittest.TestCase):
         self.assertEqual(migrated_order["item_count"], 2)
         self.assertEqual(migrated_order["total_amount"], 20)
         self.assertIsNone(migrated_order["subscription_id"])
+        self.assertEqual(migrated_worker["sms_notifications_enabled"], 0)
         self.assertIn("subscription_id", columns)
         self.assertEqual(violations, [])
 
