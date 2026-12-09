@@ -60,6 +60,64 @@ The API supports PostgreSQL for deployment and SQLite for local development; it 
 - Worker acceptance rate within 10 minutes.
 - Average number of neighbor vouches per verified worker in a local area.
 
+## Running locally
+
+Backend (from `backend/`):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
+python -m uvicorn app.main:app --reload
+```
+
+Frontend (from `frontend/`):
+
+```powershell
+Copy-Item .env.example .env
+npm install
+npm run dev
+```
+
+Set `VITE_API_BASE_URL` in `frontend/.env` to the backend URL (for example `http://127.0.0.1:8000`).
+
+## Deploying to Vercel + Neon Postgres
+
+The repository deploys as **two Vercel projects** from the same GitHub repo: one for the API and one for the website.
+
+### 1. Create the database (Neon)
+
+1. Create a free project at [neon.tech](https://neon.tech).
+2. Copy the connection string (it looks like `postgresql://user:password@host/db?sslmode=require`).
+
+### 2. Deploy the backend
+
+1. In Vercel, **Add New → Project** and import this repository.
+2. Set **Root Directory** to `backend`.
+3. Add these Environment Variables (Production **and** Preview):
+   - `APP_ENV` = `production`
+   - `DATABASE_URL` = your Neon connection string
+   - `OTP_PEPPER` = a random string of at least 32 characters
+   - `CRON_SECRET` = a random secret (protects the scheduler endpoint)
+   - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` = from your Twilio Verify service
+   - `CORS_ORIGINS` = the frontend URL once you have it (optional; defaults to `*`)
+4. Deploy and note the URL, for example `https://galliwork-api.vercel.app`. Check `https://<api-url>/health`.
+
+The entry point is [backend/api/index.py](file:///c:/Users/tanya/OneDrive/Documents/GalliWork/backend/api/index.py); [backend/vercel.json](file:///c:/Users/tanya/OneDrive/Documents/GalliWork/backend/vercel.json) routes every path to it and schedules the recurring-plan job.
+
+### 3. Deploy the frontend
+
+1. In Vercel, **Add New → Project** and import the same repository again.
+2. Set **Root Directory** to `frontend`.
+3. Add an Environment Variable `VITE_API_BASE_URL` = your backend URL from step 2 (no trailing slash).
+4. Deploy. The site is now live at the project URL.
+
+### Notes and limits
+
+- **Recurring plans on Vercel.** Serverless hosting cannot run a long-lived scheduler, so the schedule is triggered by a Vercel Cron job that calls `GET /api/internal/run-subscription-scheduler` with `Authorization: Bearer <CRON_SECRET>`. On the free plan the minimum interval is limited; use an external cron service to hit that URL more frequently if you need timely recurring orders.
+- **Environment variables are captured at build time for the frontend**, so re-deploy the frontend after changing `VITE_API_BASE_URL`.
+- For a longer-lived backend with a real always-on scheduler, host `backend/Dockerfile` on Render or Fly.io instead.
+
 ## Contributing
 
 This project is at the MVP planning and development stage. Contributions and feedback are welcome. Please open an issue to discuss a significant change before submitting a pull request.
