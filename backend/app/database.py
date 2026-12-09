@@ -81,6 +81,43 @@ def create_db_and_tables(database_path: Path = DATABASE_PATH) -> None:
             ON worker_profiles (is_available, category)
             """
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS job_orders (
+                id TEXT PRIMARY KEY,
+                customer_id TEXT NOT NULL REFERENCES users(id),
+                worker_id TEXT NOT NULL REFERENCES worker_profiles(user_id),
+                booking_type TEXT NOT NULL CHECK (
+                    booking_type IN ('MICRO_PICKUP', 'SCHEDULED_VISIT')
+                ),
+                item_count INTEGER CHECK (item_count IS NULL OR item_count > 0),
+                notes TEXT,
+                attachment_url TEXT,
+                total_amount REAL NOT NULL CHECK (total_amount >= 0),
+                status TEXT NOT NULL CHECK (
+                    status IN (
+                        'PENDING', 'ACCEPTED', 'PICKED_UP',
+                        'COMPLETED', 'CANCELLED'
+                    )
+                ),
+                scheduled_for TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_job_orders_customer_created
+            ON job_orders (customer_id, created_at DESC)
+            """
+        )
+        connection.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_job_orders_worker_created
+            ON job_orders (worker_id, created_at DESC)
+            """
+        )
 
 
 def get_db() -> Iterator[sqlite3.Connection]:

@@ -26,6 +26,8 @@ The initial `users` table stores a unique phone number, a `CUSTOMER` or `WORKER`
 
 Worker discovery is currently stored in SQLite as well. A worker can create or update a profile with a service category, spot description, coordinates, and base rate. Profiles start offline; authenticated workers can update availability and their live coordinates. Authenticated users can search available workers by coordinates, service category, and a radius from 2 to 5 km, with results ordered by distance. The nearby search calculates great-circle distance in the application and returns only public profile fields (not phone numbers).
 
+One-off bookings are stored in SQLite. Customers can request ironing/tailoring pickups (priced as item count times the worker's base rate) or schedule a future home-service visit (priced at the worker's base rate). Orders begin as `PENDING`; assigned workers accept or cancel them, then advance pickups through `PICKED_UP` to `COMPLETED` and visits from `ACCEPTED` to `COMPLETED`. Customers can cancel pending or accepted orders. Order lists are scoped to the signed-in customer or assigned worker.
+
 ## Phone OTP authentication
 
 The API provides `POST /api/auth/send-otp`, `POST /api/auth/verify-otp`, `GET /api/auth/me`, and `POST /api/auth/logout`. OTPs are six digits, expire after five minutes, allow five verification attempts, and can be requested once per phone every 60 seconds. A new account must supply a name and `CUSTOMER` or `WORKER` role with its verification request. Issued bearer sessions expire after 30 days and can be revoked through logout. OTP values and session tokens are stored only as keyed hashes; set `OTP_PEPPER` to a secret of at least 32 bytes before using these endpoints.
@@ -38,6 +40,12 @@ SMS delivery uses Twilio Verify's REST API with a custom six-digit code. Configu
 - `GET /api/workers/me` — retrieve the authenticated worker's profile.
 - `PATCH /api/workers/status` — set availability and optionally update both live coordinates.
 - `GET /api/workers/nearby?latitude=...&longitude=...&radius_km=2&category=IRONING` — list available workers within the requested radius. `radius_km` must be between 2 and 5; supported categories are `IRONING`, `TAILOR`, `PLUMBER`, `ELECTRICIAN`, `MAID`, and `CARPENTER`.
+
+## Booking endpoints
+
+- `POST /api/orders` — create a pickup or scheduled visit as a customer. The API checks that the worker is available and calculates the amount from the worker's saved base rate; clients cannot set the order price.
+- `GET /api/orders` — list only the signed-in user's customer orders or assigned worker orders.
+- `PATCH /api/orders/{order_id}/status` — advance or cancel an order according to the role-based status flow.
 
 ## Run tests
 
