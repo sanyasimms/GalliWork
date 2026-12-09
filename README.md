@@ -2,7 +2,7 @@
 
 GalliWork is a planned responsive website for discovering and booking trusted neighborhood service providers. It connects residents with local workers such as ironing vendors, tailors, plumbers, electricians, maids, and carpenters—with a focus on recurring small tasks and zero platform commission. The current project scope is a website accessed in a browser; native mobile apps and installable PWA features are out of scope for now.
 
-> **Project status:** The FastAPI backend includes local user persistence, Twilio Verify phone OTP authentication, worker profiles, availability, nearby discovery, and one-off bookings. SMS delivery requires Twilio credentials; recurring plans, trust features, and deployment remain planned.
+> **Project status:** The FastAPI backend includes local user persistence, Twilio Verify phone OTP authentication, worker profiles, availability, nearby discovery, one-off bookings, and recurring-plan scheduling support. SMS delivery requires Twilio credentials; trust features and deployment remain planned.
 
 ## The problem
 

@@ -26,21 +26,24 @@ def create_order(
     attachment_url: str | None,
     total_amount: float,
     scheduled_for: datetime | None,
+    subscription_id: uuid.UUID | None = None,
 ) -> JobOrder:
     order_id = uuid.uuid4()
     with connection:
         connection.execute(
             """
             INSERT INTO job_orders (
-                id, customer_id, worker_id, booking_type, item_count, notes,
-                attachment_url, total_amount, status, scheduled_for
+                id, customer_id, worker_id, subscription_id, booking_type,
+                item_count, notes, attachment_url, total_amount, status,
+                scheduled_for
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 str(order_id),
                 str(customer_id),
                 str(worker_id),
+                str(subscription_id) if subscription_id is not None else None,
                 booking_type.value,
                 item_count,
                 notes,

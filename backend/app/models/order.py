@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 class BookingType(str, enum.Enum):
     MICRO_PICKUP = "MICRO_PICKUP"
     SCHEDULED_VISIT = "SCHEDULED_VISIT"
+    SUBSCRIPTION = "SUBSCRIPTION"
 
 
 class OrderStatus(str, enum.Enum):
@@ -25,6 +26,7 @@ class JobOrder:
     customer_name: str
     worker_id: uuid.UUID
     worker_name: str
+    subscription_id: uuid.UUID | None
     booking_type: BookingType
     item_count: int | None
     notes: str | None
@@ -56,6 +58,11 @@ class JobOrder:
             customer_name=row["customer_name"],
             worker_id=uuid.UUID(row["worker_id"]),
             worker_name=row["worker_name"],
+            subscription_id=(
+                uuid.UUID(row["subscription_id"])
+                if row["subscription_id"] is not None
+                else None
+            ),
             booking_type=BookingType(row["booking_type"]),
             item_count=row["item_count"],
             notes=row["notes"],
