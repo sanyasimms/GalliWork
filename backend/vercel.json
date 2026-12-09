@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }],
+  "functions": {
+    "api/index.py": {
+      "includeFiles": ["app/**"]
+    }
+  },
+  "crons": [
+    { "path": "/api/internal/run-subscription-scheduler", "schedule": "0 3 * * *" }
+  ]
+}
