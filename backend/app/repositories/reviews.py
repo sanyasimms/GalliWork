@@ -1,7 +1,7 @@
-import sqlite3
 import uuid
 from dataclasses import dataclass
 
+from app.database import DatabaseConnection
 from app.models import Review
 
 REVIEW_QUERY = """
@@ -21,7 +21,7 @@ class WorkerReviewStats:
 
 
 def create_review(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     *,
     job_order_id: uuid.UUID,
     customer_id: uuid.UUID,
@@ -57,7 +57,7 @@ def create_review(
 
 
 def get_review_by_order(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     job_order_id: uuid.UUID,
 ) -> Review | None:
     row = connection.execute(
@@ -68,7 +68,7 @@ def get_review_by_order(
 
 
 def list_worker_reviews(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     *,
     worker_id: uuid.UUID,
     limit: int,
@@ -87,7 +87,7 @@ def list_worker_reviews(
 
 
 def get_worker_review_stats(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     worker_id: uuid.UUID,
 ) -> WorkerReviewStats:
     row = connection.execute(

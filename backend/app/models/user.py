@@ -1,8 +1,9 @@
 import enum
-import sqlite3
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
+
+from app.database import DatabaseRow
 
 
 class UserRole(str, enum.Enum):
@@ -21,7 +22,7 @@ class User:
     created_at: datetime
 
     @classmethod
-    def from_row(cls, row: sqlite3.Row) -> "User":
+    def from_row(cls, row: DatabaseRow) -> "User":
         created_at = datetime.fromisoformat(row["created_at"])
         if created_at.tzinfo is None:
             created_at = created_at.replace(tzinfo=timezone.utc)

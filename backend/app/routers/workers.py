@@ -1,12 +1,11 @@
 import math
-import sqlite3
 from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
-from app.database import get_db
+from app.database import DatabaseConnection, get_db
 from app.models import UserRole, WorkerCategory, WorkerProfile
 from app.repositories.workers import (
     get_worker_profile,
@@ -107,7 +106,7 @@ def distance_in_km(
 def upsert_my_profile(
     request: WorkerProfileRequest,
     session: AuthenticatedSession = Depends(get_authenticated_session),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: DatabaseConnection = Depends(get_db),
 ) -> WorkerResponse:
     require_worker(session)
     profile = save_worker_profile(
@@ -126,7 +125,7 @@ def upsert_my_profile(
 @router.get("/me", response_model=WorkerResponse)
 def get_my_profile(
     session: AuthenticatedSession = Depends(get_authenticated_session),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: DatabaseConnection = Depends(get_db),
 ) -> WorkerResponse:
     require_worker(session)
     profile = get_worker_profile(connection, session.user.id)
@@ -142,7 +141,7 @@ def get_my_profile(
 def update_my_status(
     request: WorkerStatusRequest,
     session: AuthenticatedSession = Depends(get_authenticated_session),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: DatabaseConnection = Depends(get_db),
 ) -> WorkerResponse:
     require_worker(session)
     if (request.latitude is None) != (request.longitude is None):
@@ -194,7 +193,7 @@ def get_nearby_workers(
     radius_km: float = Query(default=2, ge=2, le=5),
     category: WorkerCategory | None = None,
     _: AuthenticatedSession = Depends(get_authenticated_session),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: DatabaseConnection = Depends(get_db),
 ) -> list[NearbyWorkerResponse]:
     matches: list[tuple[float, WorkerProfile]] = []
     for profile in list_available_workers(connection, category):

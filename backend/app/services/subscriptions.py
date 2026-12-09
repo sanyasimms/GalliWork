@@ -1,12 +1,15 @@
-import sqlite3
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+ feat/postgresql-production-readiness
+from app.database import DatabaseConnection
+
 from app.models import BookingType
 from app.repositories.notifications import enqueue_order_notification
 from app.services.notification_messages import build_worker_order_message
+
 
 SUBSCRIPTION_TIMEZONE = ZoneInfo("Asia/Kolkata")
 
@@ -54,7 +57,7 @@ def next_future_run_at(
 
 
 def process_due_subscriptions(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     *,
     now: datetime | None = None,
 ) -> SubscriptionRunResult:

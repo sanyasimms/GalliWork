@@ -1,7 +1,7 @@
-import sqlite3
 import uuid
 from datetime import datetime
 
+from app.database import DatabaseConnection
 from app.models import BookingType, JobOrder, OrderStatus, UserRole
 from app.repositories.notifications import enqueue_order_notification
 from app.services.notification_messages import build_worker_order_message
@@ -18,7 +18,7 @@ ORDER_QUERY = """
 
 
 def create_order(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     *,
     customer_id: uuid.UUID,
     worker_id: uuid.UUID,
@@ -81,7 +81,7 @@ def create_order(
 
 
 def get_order(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     order_id: uuid.UUID,
 ) -> JobOrder | None:
     row = connection.execute(
@@ -92,7 +92,7 @@ def get_order(
 
 
 def list_orders_for_user(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     *,
     user_id: uuid.UUID,
     role: UserRole,
@@ -106,7 +106,7 @@ def list_orders_for_user(
 
 
 def update_order_status(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     *,
     order_id: uuid.UUID,
     current_status: OrderStatus,

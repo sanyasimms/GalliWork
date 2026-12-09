@@ -1,11 +1,11 @@
-import sqlite3
 import uuid
 
+from app.database import DatabaseConnection
 from app.models import WorkerCategory, WorkerProfile
 
 
 def save_worker_profile(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     *,
     user_id: uuid.UUID,
     category: WorkerCategory,
@@ -49,7 +49,7 @@ def save_worker_profile(
 
 
 def get_worker_profile(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     user_id: uuid.UUID,
 ) -> WorkerProfile | None:
     row = connection.execute(
@@ -65,7 +65,7 @@ def get_worker_profile(
 
 
 def set_worker_status(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     *,
     user_id: uuid.UUID,
     is_available: bool,
@@ -119,7 +119,7 @@ def set_worker_sms_notifications(
 
 
 def list_available_workers(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     category: WorkerCategory | None = None,
 ) -> list[WorkerProfile]:
     if category is None:

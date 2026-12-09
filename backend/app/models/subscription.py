@@ -1,8 +1,9 @@
 import enum
-import sqlite3
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
+
+from app.database import DatabaseRow
 
 from app.models.worker import WorkerCategory
 
@@ -31,7 +32,7 @@ class Subscription:
     updated_at: datetime
 
     @classmethod
-    def from_row(cls, row: sqlite3.Row) -> "Subscription":
+    def from_row(cls, row: DatabaseRow) -> "Subscription":
         next_run_at = datetime.fromisoformat(row["next_run_at"])
         created_at = datetime.fromisoformat(row["created_at"])
         updated_at = datetime.fromisoformat(row["updated_at"])

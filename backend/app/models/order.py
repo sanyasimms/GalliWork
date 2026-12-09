@@ -1,8 +1,9 @@
 import enum
-import sqlite3
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
+
+from app.database import DatabaseRow
 
 
 class BookingType(str, enum.Enum):
@@ -38,7 +39,7 @@ class JobOrder:
     updated_at: datetime
 
     @classmethod
-    def from_row(cls, row: sqlite3.Row) -> "JobOrder":
+    def from_row(cls, row: DatabaseRow) -> "JobOrder":
         scheduled_for = (
             datetime.fromisoformat(row["scheduled_for"])
             if row["scheduled_for"] is not None

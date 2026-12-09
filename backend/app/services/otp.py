@@ -1,7 +1,6 @@
 import hashlib
 import hmac
 import secrets
-import sqlite3
 import time
 import uuid
 from collections.abc import Callable
@@ -9,6 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol
 
+from app.database import DatabaseConnection
 from app.models import User, UserRole
 from app.repositories.users import create_user, get_user_by_phone
 
@@ -65,7 +65,7 @@ class AuthResult:
 class OtpAuthService:
     def __init__(
         self,
-        connection: sqlite3.Connection,
+        connection: DatabaseConnection,
         sender: OtpSender,
         pepper: bytes,
         clock: Callable[[], int] = lambda: int(time.time()),

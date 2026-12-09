@@ -1,8 +1,9 @@
 import enum
-import sqlite3
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
+
+from app.database import DatabaseRow
 
 
 class WorkerCategory(str, enum.Enum):
@@ -29,7 +30,7 @@ class WorkerProfile:
     updated_at: datetime
 
     @classmethod
-    def from_row(cls, row: sqlite3.Row) -> "WorkerProfile":
+    def from_row(cls, row: DatabaseRow) -> "WorkerProfile":
         updated_at = datetime.fromisoformat(row["updated_at"])
         if updated_at.tzinfo is None:
             updated_at = updated_at.replace(tzinfo=timezone.utc)
