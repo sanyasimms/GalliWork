@@ -1,9 +1,10 @@
 """Vercel serverless entry point for the GalliWork FastAPI backend.
 
 Vercel discovers every module under ``api/`` as a serverless function. The
-whole app is exposed from a single function; ``vercel.json`` rewrites all
-incoming paths to this module so FastAPI keeps seeing the original request
-path (for example ``/api/auth/send-otp``).
+whole app is exposed from a single function, and Vercel's FastAPI framework
+detection forwards every incoming request to this ``app`` with its original
+request path (for example ``/api/auth/send-otp``), so FastAPI's own router
+matches the routes.
 """
 
 import os
