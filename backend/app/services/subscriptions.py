@@ -3,7 +3,13 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+ feat/postgresql-production-readiness
 from app.database import DatabaseConnection
+
+from app.models import BookingType
+from app.repositories.notifications import enqueue_order_notification
+from app.services.notification_messages import build_worker_order_message
+
 
 SUBSCRIPTION_TIMEZONE = ZoneInfo("Asia/Kolkata")
 
@@ -75,9 +81,12 @@ def process_due_subscriptions(
                 s.skip_next_cycle,
                 s.next_run_at,
                 customer.gate_instructions,
-                worker_profile.base_rate
+                worker_profile.base_rate,
+                worker_profile.sms_notifications_enabled,
+                worker.phone AS worker_phone
             FROM subscriptions AS s
             JOIN users AS customer ON customer.id = s.customer_id
+            JOIN users AS worker ON worker.id = s.worker_id
             JOIN worker_profiles AS worker_profile
                 ON worker_profile.user_id = s.worker_id
             WHERE s.status = 'ACTIVE' AND s.next_run_at <= ?
@@ -123,6 +132,17 @@ def process_due_subscriptions(
                         due_at.isoformat(),
                     ),
                 )
+                if subscription["sms_notifications_enabled"]:
+                    enqueue_order_notification(
+                        connection,
+                        order_id=order_id,
+                        worker_id=uuid.UUID(subscription["worker_id"]),
+                        recipient_phone=subscription["worker_phone"],
+                        message=build_worker_order_message(
+                            order_id,
+                            BookingType.SUBSCRIPTION,
+                        ),
+                    )
                 generated_order_id = str(order_id)
                 generated_orders += 1
                 run_status = "GENERATED"

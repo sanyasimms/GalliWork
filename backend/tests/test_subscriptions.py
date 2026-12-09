@@ -226,6 +226,11 @@ class SubscriptionEndpointTests(unittest.TestCase):
 
     def test_due_plan_generates_one_linked_order_idempotently(self) -> None:
         worker_token, worker_id = self.create_worker()
+        notifications_enabled = self.client.patch(
+            "/api/workers/notifications/sms",
+            headers={"Authorization": f"Bearer {worker_token}"},
+            json={"enabled": True},
+        )
         subscription = self.create_plan(worker_id).json()
         due_at = datetime(2032, 1, 1, 9, 30, tzinfo=ZoneInfo("Asia/Kolkata"))
         now = due_at + timedelta(minutes=1)
@@ -247,7 +252,15 @@ class SubscriptionEndpointTests(unittest.TestCase):
                 "SELECT * FROM subscriptions WHERE id = ?",
                 (subscription["id"],),
             ).fetchone()
+            notification = connection.execute(
+                """
+                SELECT * FROM notification_outbox
+                WHERE job_order_id = ?
+                """,
+                (order["id"],),
+            ).fetchone()
 
+        self.assertEqual(notifications_enabled.status_code, 200)
         self.assertEqual(first_result.generated_orders, 1)
         self.assertEqual(first_result.skipped_cycles, 0)
         self.assertEqual(second_result.generated_orders, 0)
@@ -257,6 +270,8 @@ class SubscriptionEndpointTests(unittest.TestCase):
         self.assertEqual(order["status"], "PENDING")
         self.assertEqual(run["status"], "GENERATED")
         self.assertEqual(run["generated_order_id"], order["id"])
+        self.assertEqual(notification["status"], "PENDING")
+        self.assertEqual(notification["recipient_phone"], "+919876543202")
         self.assertEqual(saved_subscription["skip_next_cycle"], 0)
         self.assertGreater(
             datetime.fromisoformat(saved_subscription["next_run_at"]),

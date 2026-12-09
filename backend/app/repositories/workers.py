@@ -100,6 +100,24 @@ def set_worker_status(
     return get_worker_profile(connection, user_id)
 
 
+def set_worker_sms_notifications(
+    connection: sqlite3.Connection,
+    *,
+    user_id: uuid.UUID,
+    enabled: bool,
+) -> bool:
+    with connection:
+        cursor = connection.execute(
+            """
+            UPDATE worker_profiles
+            SET sms_notifications_enabled = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE user_id = ?
+            """,
+            (int(enabled), str(user_id)),
+        )
+    return cursor.rowcount == 1
+
+
 def list_available_workers(
     connection: DatabaseConnection,
     category: WorkerCategory | None = None,

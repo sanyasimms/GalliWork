@@ -53,6 +53,18 @@ Recurring plans are supported for ironing and tailoring workers at every 2 days,
 
 Customers can review only their own completed orders, with one review allowed per order. A neighbor vouch is accepted only when both the customer and worker have a matching locality (trimmed and compared case-insensitively); normal ratings do not require a locality match. The API calculates rating average, rating count, and vouch count from the review records. Government-ID upload or verification is not implemented and the backend does not collect raw ID data.
 
+## Worker SMS order alerts
+
+Workers are opted out of SMS alerts by default. An authenticated worker can opt in or out with `PATCH /api/workers/notifications/sms` and a JSON body such as `{"enabled": true}`. When opted in, new one-off and recurring orders are placed in a transactional outbox; messages are sent separately from API requests. Pending messages are cancelled when a worker opts out.
+
+Order alerts use Twilio Messaging, separately from the Twilio Verify service used for login codes. Configure `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_MESSAGING_SERVICE_SID` in the dispatcher environment. Never commit these credentials. The dispatcher retries temporary delivery failures with exponential backoff and stops after five attempts. Run it regularly against the same `DATABASE_PATH` as the API:
+
+```powershell
+python -m app.scripts.run_notification_dispatcher
+```
+
+The sender is tested with mocked HTTP responses; real SMS delivery requires valid Twilio Messaging configuration and has not been exercised by the test suite.
+
 ## Phone OTP authentication
 
 The API provides `POST /api/auth/send-otp`, `POST /api/auth/verify-otp`, `GET /api/auth/me`, and `POST /api/auth/logout`. OTPs are six digits, expire after five minutes, allow five verification attempts, and can be requested once per phone every 60 seconds. A new account must supply a name and `CUSTOMER` or `WORKER` role with its verification request. Issued bearer sessions expire after 30 days and can be revoked through logout. OTP values and session tokens are stored only as keyed hashes; set `OTP_PEPPER` to a secret of at least 32 bytes before using these endpoints.
@@ -87,6 +99,8 @@ python -m app.scripts.run_subscription_scheduler
 ```
 
 The command logs how many orders it generated and cycles it skipped. It does not start a background scheduler inside the web process, so multiple web workers will not accidentally run duplicate jobs.
+
+Schedule the SMS dispatcher independently from the order scheduler so queued worker alerts are sent promptly.
 
 ## Reviews and neighbor vouches
 

@@ -172,6 +172,7 @@ def create_db_and_tables(database_path: Path | None = None) -> None:
             _create_postgres_schema(connection)
             return
         connection.execute("PRAGMA foreign_keys = OFF")
+        connection.execute("BEGIN IMMEDIATE")
         with connection:
             connection.execute(
                 """
@@ -226,10 +227,27 @@ def create_db_and_tables(database_path: Path | None = None) -> None:
                     is_available INTEGER NOT NULL DEFAULT 0 CHECK (
                         is_available IN (0, 1)
                     ),
+                    sms_notifications_enabled INTEGER NOT NULL DEFAULT 0 CHECK (
+                        sms_notifications_enabled IN (0, 1)
+                    ),
                     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
                 """
             )
+            worker_columns = {
+                row["name"]
+                for row in connection.execute(
+                    "PRAGMA table_info(worker_profiles)"
+                ).fetchall()
+            }
+            if "sms_notifications_enabled" not in worker_columns:
+                connection.execute(
+                    """
+                    ALTER TABLE worker_profiles
+                    ADD COLUMN sms_notifications_enabled INTEGER NOT NULL DEFAULT 0
+                    CHECK (sms_notifications_enabled IN (0, 1))
+                    """
+                )
             connection.execute(
                 """
                 CREATE INDEX IF NOT EXISTS idx_worker_profiles_discovery
@@ -262,6 +280,33 @@ def create_db_and_tables(database_path: Path | None = None) -> None:
                 """
             )
             _ensure_job_orders_schema(connection)
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS notification_outbox (
+                    id TEXT PRIMARY KEY,
+                    job_order_id TEXT NOT NULL UNIQUE
+                        REFERENCES job_orders(id) ON DELETE CASCADE,
+                    worker_id TEXT NOT NULL REFERENCES worker_profiles(user_id),
+                    recipient_phone TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK (
+                        status IN ('PENDING', 'PROCESSING', 'SENT', 'FAILED', 'CANCELLED')
+                    ),
+                    attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
+                    next_attempt_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    claim_expires_at TEXT,
+                    last_error TEXT,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    sent_at TEXT
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_notification_outbox_dispatch
+                ON notification_outbox (status, next_attempt_at)
+                """
+            )
             connection.execute(
                 """
                 CREATE INDEX IF NOT EXISTS idx_job_orders_customer_created
