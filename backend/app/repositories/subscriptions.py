@@ -1,7 +1,7 @@
-import sqlite3
 import uuid
 from datetime import datetime, timezone
 
+from app.database import DatabaseConnection
 from app.models import Subscription, SubscriptionStatus, UserRole
 
 SUBSCRIPTION_QUERY = """
@@ -18,7 +18,7 @@ SUBSCRIPTION_QUERY = """
 
 
 def create_subscription(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     *,
     customer_id: uuid.UUID,
     worker_id: uuid.UUID,
@@ -55,7 +55,7 @@ def create_subscription(
 
 
 def get_subscription(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     subscription_id: uuid.UUID,
 ) -> Subscription | None:
     row = connection.execute(
@@ -66,7 +66,7 @@ def get_subscription(
 
 
 def list_subscriptions_for_user(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     *,
     user_id: uuid.UUID,
     role: UserRole,
@@ -81,7 +81,7 @@ def list_subscriptions_for_user(
 
 
 def update_subscription(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     *,
     subscription_id: uuid.UUID,
     current_status: SubscriptionStatus,

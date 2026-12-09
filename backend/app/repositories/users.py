@@ -1,11 +1,11 @@
-import sqlite3
 import uuid
 
+from app.database import DatabaseConnection
 from app.models import User, UserRole
 
 
 def create_user(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     *,
     name: str,
     phone: str,
@@ -32,7 +32,7 @@ def create_user(
 
 
 def get_user_by_phone(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     phone: str,
 ) -> User | None:
     row = connection.execute(
@@ -42,7 +42,7 @@ def get_user_by_phone(
 
 
 def get_user_by_id(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     user_id: uuid.UUID,
 ) -> User | None:
     row = connection.execute(
@@ -53,7 +53,7 @@ def get_user_by_id(
 
 
 def update_user_locality(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     *,
     user_id: uuid.UUID,
     locality: str,

@@ -1,5 +1,4 @@
 import os
-import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -14,7 +13,7 @@ from fastapi import (
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from app.database import get_db
+from app.database import DatabaseConnection, get_db
 from app.models import User, UserRole
 from app.repositories.users import update_user_locality
 from app.services.otp import (
@@ -100,7 +99,7 @@ def get_otp_pepper() -> bytes:
 
 
 def get_auth_service(
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: DatabaseConnection = Depends(get_db),
     sender: OtpSender = Depends(get_otp_sender),
     pepper: bytes = Depends(get_otp_pepper),
 ) -> OtpAuthService:
@@ -108,7 +107,7 @@ def get_auth_service(
 
 
 def get_session_service(
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: DatabaseConnection = Depends(get_db),
     pepper: bytes = Depends(get_otp_pepper),
 ) -> OtpAuthService:
     return OtpAuthService(connection, UnconfiguredOtpSender(), pepper)
@@ -218,7 +217,7 @@ def get_current_user(
 def update_current_user_locality(
     request: UpdateLocalityRequest,
     session: AuthenticatedSession = Depends(get_authenticated_session),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: DatabaseConnection = Depends(get_db),
 ) -> UserResponse:
     locality = request.locality.strip()
     if not locality:

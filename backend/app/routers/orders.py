@@ -1,11 +1,10 @@
-import sqlite3
 from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, HttpUrl
 
-from app.database import get_db
+from app.database import DatabaseConnection, get_db
 from app.models import (
     BookingType,
     JobOrder,
@@ -148,7 +147,7 @@ def validate_booking_request(
 def create_customer_order(
     request: CreateOrderRequest,
     session: AuthenticatedSession = Depends(get_authenticated_session),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: DatabaseConnection = Depends(get_db),
 ) -> OrderResponse:
     if session.user.role != UserRole.CUSTOMER:
         raise HTTPException(
@@ -197,7 +196,7 @@ def create_customer_order(
 @router.get("", response_model=list[OrderResponse])
 def get_my_orders(
     session: AuthenticatedSession = Depends(get_authenticated_session),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: DatabaseConnection = Depends(get_db),
 ) -> list[OrderResponse]:
     orders = list_orders_for_user(
         connection,
@@ -212,7 +211,7 @@ def update_my_order_status(
     order_id: UUID,
     request: UpdateOrderStatusRequest,
     session: AuthenticatedSession = Depends(get_authenticated_session),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: DatabaseConnection = Depends(get_db),
 ) -> OrderResponse:
     order = get_order(connection, order_id)
     if order is None:

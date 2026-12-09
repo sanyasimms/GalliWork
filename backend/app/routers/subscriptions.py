@@ -1,5 +1,4 @@
 import enum
-import sqlite3
 from datetime import datetime, time, timezone
 from typing import Literal
 from uuid import UUID
@@ -7,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
-from app.database import get_db
+from app.database import DatabaseConnection, get_db
 from app.models import Subscription, SubscriptionStatus, UserRole, WorkerCategory
 from app.repositories.subscriptions import (
     create_subscription,
@@ -91,7 +90,7 @@ def to_subscription_response(subscription: Subscription) -> SubscriptionResponse
 def create_customer_subscription(
     request: CreateSubscriptionRequest,
     session: AuthenticatedSession = Depends(get_authenticated_session),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: DatabaseConnection = Depends(get_db),
 ) -> SubscriptionResponse:
     if session.user.role != UserRole.CUSTOMER:
         raise HTTPException(
@@ -141,7 +140,7 @@ def create_customer_subscription(
 @router.get("", response_model=list[SubscriptionResponse])
 def get_my_subscriptions(
     session: AuthenticatedSession = Depends(get_authenticated_session),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: DatabaseConnection = Depends(get_db),
 ) -> list[SubscriptionResponse]:
     subscriptions = list_subscriptions_for_user(
         connection,
@@ -159,7 +158,7 @@ def change_my_subscription(
     subscription_id: UUID,
     request: ToggleSubscriptionRequest,
     session: AuthenticatedSession = Depends(get_authenticated_session),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: DatabaseConnection = Depends(get_db),
 ) -> SubscriptionResponse:
     if session.user.role != UserRole.CUSTOMER:
         raise HTTPException(

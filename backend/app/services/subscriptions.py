@@ -1,8 +1,9 @@
-import sqlite3
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
+
+from app.database import DatabaseConnection
 
 SUBSCRIPTION_TIMEZONE = ZoneInfo("Asia/Kolkata")
 
@@ -50,7 +51,7 @@ def next_future_run_at(
 
 
 def process_due_subscriptions(
-    connection: sqlite3.Connection,
+    connection: DatabaseConnection,
     *,
     now: datetime | None = None,
 ) -> SubscriptionRunResult:

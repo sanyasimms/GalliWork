@@ -2,7 +2,7 @@
 
 GalliWork is a planned responsive website for discovering and booking trusted neighborhood service providers. It connects residents with local workers such as ironing vendors, tailors, plumbers, electricians, maids, and carpenters—with a focus on recurring small tasks and zero platform commission. The current project scope is a website accessed in a browser; native mobile apps and installable PWA features are out of scope for now.
 
-> **Project status:** The FastAPI backend includes local user persistence, Twilio Verify phone OTP authentication, worker profiles, availability, nearby discovery, one-off bookings, recurring-plan scheduling, reviews, and same-locality neighbor vouches. SMS delivery requires Twilio credentials; identity verification and deployment remain planned.
+> **Project status:** The FastAPI backend includes phone OTP authentication, worker discovery, one-off and recurring bookings, reviews and neighbor vouches, with PostgreSQL deployment support and SQLite for local development. Identity verification and deployment remain planned.
 
 ## The problem
 
@@ -23,7 +23,7 @@ Finding reliable nearby help often depends on word of mouth, while independent n
 | --- | --- |
 | Frontend | React, HTML, CSS, JavaScript |
 | Backend | Python, FastAPI |
-| Data | MongoDB and SQL (PostgreSQL or MySQL) |
+| Data | PostgreSQL (deployment), SQLite (local development) |
 | Packaging and testing | Docker, Postman |
 | Deployment | Vercel or Netlify (frontend), Render (backend) |
 
@@ -37,12 +37,10 @@ FastAPI backend
    ├── Authentication and role management
    ├── Worker discovery and location pins
    ├── Bookings and recurring subscriptions
-   └── Notifications
-       ├── MongoDB: worker profiles, pins, subscriptions, reviews
-       └── SQL: users, orders, booking state, scheduler logs
+   └── PostgreSQL in deployment / SQLite for local development
 ```
 
-The planned data split uses MongoDB for flexible worker and location data, and SQL for structured accounts, bookings, and subscription execution records.
+The API supports PostgreSQL for deployment and SQLite for local development; it does not require a separate MongoDB database.
 
 ## MVP roadmap
 

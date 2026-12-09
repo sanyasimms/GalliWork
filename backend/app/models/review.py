@@ -1,7 +1,8 @@
-import sqlite3
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
+
+from app.database import DatabaseRow
 
 
 @dataclass(frozen=True)
@@ -17,7 +18,7 @@ class Review:
     created_at: datetime
 
     @classmethod
-    def from_row(cls, row: sqlite3.Row) -> "Review":
+    def from_row(cls, row: DatabaseRow) -> "Review":
         created_at = datetime.fromisoformat(row["created_at"])
         if created_at.tzinfo is None:
             created_at = created_at.replace(tzinfo=timezone.utc)

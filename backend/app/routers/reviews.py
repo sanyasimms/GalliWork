@@ -1,11 +1,10 @@
-import sqlite3
 from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
-from app.database import get_db
+from app.database import DatabaseConnection, get_db
 from app.models import OrderStatus, Review, UserRole
 from app.repositories.orders import get_order
 from app.repositories.reviews import (
@@ -75,7 +74,7 @@ def to_stats_response(
 def submit_review(
     request: CreateReviewRequest,
     session: AuthenticatedSession = Depends(get_authenticated_session),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: DatabaseConnection = Depends(get_db),
 ) -> ReviewResponse:
     if session.user.role != UserRole.CUSTOMER:
         raise HTTPException(
@@ -140,7 +139,7 @@ def get_worker_reviews(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     _: AuthenticatedSession = Depends(get_authenticated_session),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: DatabaseConnection = Depends(get_db),
 ) -> WorkerReviewsResponse:
     if get_worker_profile(connection, worker_id) is None:
         raise HTTPException(

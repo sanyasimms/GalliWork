@@ -18,9 +18,30 @@ python -m uvicorn app.main:app --reload
 
 The health endpoint is available at `http://127.0.0.1:8000/health`. Interactive API documentation is at `http://127.0.0.1:8000/docs`.
 
+## Docker and production configuration
+
+The Docker Compose setup starts the API with PostgreSQL for local production-like testing. From this directory, copy the example environment file, replace the sample password and OTP pepper, and start the services:
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build
+```
+
+The API is available at `http://127.0.0.1:8000`; PostgreSQL remains on the internal Compose network and stores data in a named volume. Do not use the example password or placeholder pepper in a deployed environment, and never commit `.env`.
+
+For a hosting provider, deploy the `Dockerfile` in this directory, expose port `8000` behind HTTPS, and set `APP_ENV=production`, `DATABASE_URL`, and a random `OTP_PEPPER` of at least 32 bytes as protected environment variables. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_VERIFY_SERVICE_SID` to enable OTP delivery. PostgreSQL URLs should use the provider's SSL-required connection string. Configure database backups with the provider.
+
+The API does not run recurring jobs inside the web process. Schedule the subscription scheduler as a separate task using the same production environment:
+
+```powershell
+docker compose run --rm api python -m app.scripts.run_subscription_scheduler
+```
+
 ## Database
 
-The API creates a local SQLite database at `galliwork.db` when it starts. Set `DATABASE_PATH` to change the database file location. SQLite provides a zero-extra-dependency development database; PostgreSQL/MySQL support is planned for a later persistence adapter.
+The API uses a local SQLite database at `galliwork.db` for development. Set `DATABASE_PATH` to change the file location. Set `DATABASE_URL` to a PostgreSQL connection URL to use PostgreSQL instead; in production (`APP_ENV=production`), `DATABASE_URL` is required so the service cannot silently fall back to a local SQLite file. The PostgreSQL schema is initialized idempotently at startup under a transaction-scoped advisory lock.
+
+The SQLite database is not automatically copied into PostgreSQL. Back up or export any existing local data before switching databases.
 
 The initial `users` table stores a unique phone number, a `CUSTOMER` or `WORKER` role, optional locality and gate instructions, and a generated UUID and creation timestamp. Database access is separated into models and repositories.
 
