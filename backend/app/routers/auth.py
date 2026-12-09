@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from app.database import get_db
 from app.models import User, UserRole
+from app.repositories.users import update_user_locality
 from app.services.otp import (
     InvalidOtp,
     OtpAttemptsExceeded,
@@ -44,6 +45,10 @@ class VerifyOtpRequest(PhoneRequest):
     code: str = Field(pattern=r"^\d{6}$")
     name: str | None = Field(default=None, min_length=1, max_length=120)
     role: UserRole | None = None
+
+
+class UpdateLocalityRequest(BaseModel):
+    locality: str = Field(min_length=1, max_length=120)
 
 
 class OtpSentResponse(BaseModel):
@@ -207,6 +212,31 @@ def get_current_user(
     session: AuthenticatedSession = Depends(get_authenticated_session),
 ) -> UserResponse:
     return to_user_response(session.user)
+
+
+@router.patch("/me/locality", response_model=UserResponse)
+def update_current_user_locality(
+    request: UpdateLocalityRequest,
+    session: AuthenticatedSession = Depends(get_authenticated_session),
+    connection: sqlite3.Connection = Depends(get_db),
+) -> UserResponse:
+    locality = request.locality.strip()
+    if not locality:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Locality must not be empty.",
+        )
+    user = update_user_locality(
+        connection,
+        user_id=session.user.id,
+        locality=locality,
+    )
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User profile not found.",
+        )
+    return to_user_response(user)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
