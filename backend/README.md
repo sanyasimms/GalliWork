@@ -28,6 +28,8 @@ Worker discovery is currently stored in SQLite as well. A worker can create or u
 
 One-off bookings are stored in SQLite. Customers can request ironing/tailoring pickups (priced as item count times the worker's base rate) or schedule a future home-service visit (priced at the worker's base rate). Orders begin as `PENDING`; assigned workers accept or cancel them, then advance pickups through `PICKED_UP` to `COMPLETED` and visits from `ACCEPTED` to `COMPLETED`. Customers can cancel pending or accepted orders. Order lists are scoped to the signed-in customer or assigned worker.
 
+Recurring plans are supported for ironing and tailoring workers at every 2 days, every 3 days, or weekly. The preferred local time is interpreted in `Asia/Kolkata`. A scheduler run creates a linked `SUBSCRIPTION` order and an idempotency record; customer-requested skipped cycles are recorded without creating an order. If the scheduler was offline for multiple cycles, it generates at most one due order per plan and advances to the next future slot, dropping missed intervals instead of creating a backlog.
+
 ## Phone OTP authentication
 
 The API provides `POST /api/auth/send-otp`, `POST /api/auth/verify-otp`, `GET /api/auth/me`, and `POST /api/auth/logout`. OTPs are six digits, expire after five minutes, allow five verification attempts, and can be requested once per phone every 60 seconds. A new account must supply a name and `CUSTOMER` or `WORKER` role with its verification request. Issued bearer sessions expire after 30 days and can be revoked through logout. OTP values and session tokens are stored only as keyed hashes; set `OTP_PEPPER` to a secret of at least 32 bytes before using these endpoints.
@@ -46,6 +48,20 @@ SMS delivery uses Twilio Verify's REST API with a custom six-digit code. Configu
 - `POST /api/orders` — create a pickup or scheduled visit as a customer. The API checks that the worker is available and calculates the amount from the worker's saved base rate; clients cannot set the order price.
 - `GET /api/orders` — list only the signed-in user's customer orders or assigned worker orders.
 - `PATCH /api/orders/{order_id}/status` — advance or cancel an order according to the role-based status flow.
+
+## Recurring subscription endpoints
+
+- `POST /api/subscriptions` — create an active plan for an available ironing or tailoring worker with `frequency_days` set to `2`, `3`, or `7`, `preferred_slot` in `HH:MM` format, and `estimated_items`.
+- `GET /api/subscriptions` — list plans owned by the signed-in customer or assigned to the signed-in worker.
+- `PATCH /api/subscriptions/{subscription_id}/toggle` — send an action of `PAUSE`, `RESUME`, `SKIP_NEXT`, or `CANCEL`. Only the customer who owns the plan can change it.
+
+The order scheduler is a separate, idempotent command. Configure the deployment platform to run it regularly (for example, once per minute) against the same `DATABASE_PATH` as the API:
+
+```powershell
+python -m app.scripts.run_subscription_scheduler
+```
+
+The command logs how many orders it generated and cycles it skipped. It does not start a background scheduler inside the web process, so multiple web workers will not accidentally run duplicate jobs.
 
 ## Run tests
 
