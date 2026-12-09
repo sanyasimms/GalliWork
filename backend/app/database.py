@@ -53,6 +53,34 @@ def create_db_and_tables(database_path: Path = DATABASE_PATH) -> None:
             )
             """
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS worker_profiles (
+                user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                category TEXT NOT NULL CHECK (
+                    category IN (
+                        'IRONING', 'TAILOR', 'PLUMBER',
+                        'ELECTRICIAN', 'MAID', 'CARPENTER'
+                    )
+                ),
+                spot_description TEXT NOT NULL,
+                latitude REAL NOT NULL CHECK (latitude BETWEEN -90 AND 90),
+                longitude REAL NOT NULL CHECK (longitude BETWEEN -180 AND 180),
+                base_rate REAL NOT NULL CHECK (base_rate >= 0),
+                rate_unit TEXT NOT NULL,
+                is_available INTEGER NOT NULL DEFAULT 0 CHECK (
+                    is_available IN (0, 1)
+                ),
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_worker_profiles_discovery
+            ON worker_profiles (is_available, category)
+            """
+        )
 
 
 def get_db() -> Iterator[sqlite3.Connection]:
