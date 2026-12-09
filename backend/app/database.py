@@ -143,6 +143,29 @@ def create_db_and_tables(database_path: Path = DATABASE_PATH) -> None:
                 )
                 """
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS reviews (
+                    id TEXT PRIMARY KEY,
+                    job_order_id TEXT NOT NULL UNIQUE
+                        REFERENCES job_orders(id) ON DELETE CASCADE,
+                    customer_id TEXT NOT NULL REFERENCES users(id),
+                    worker_id TEXT NOT NULL REFERENCES worker_profiles(user_id),
+                    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+                    comment TEXT,
+                    is_neighbor_vouch INTEGER NOT NULL DEFAULT 0 CHECK (
+                        is_neighbor_vouch IN (0, 1)
+                    ),
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_reviews_worker_created
+                ON reviews (worker_id, created_at DESC)
+                """
+            )
         connection.execute("PRAGMA foreign_keys = ON")
         violations = connection.execute("PRAGMA foreign_key_check").fetchall()
         if violations:

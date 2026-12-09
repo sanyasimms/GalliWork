@@ -30,9 +30,13 @@ One-off bookings are stored in SQLite. Customers can request ironing/tailoring p
 
 Recurring plans are supported for ironing and tailoring workers at every 2 days, every 3 days, or weekly. The preferred local time is interpreted in `Asia/Kolkata`. A scheduler run creates a linked `SUBSCRIPTION` order and an idempotency record; customer-requested skipped cycles are recorded without creating an order. If the scheduler was offline for multiple cycles, it generates at most one due order per plan and advances to the next future slot, dropping missed intervals instead of creating a backlog.
 
+Customers can review only their own completed orders, with one review allowed per order. A neighbor vouch is accepted only when both the customer and worker have a matching locality (trimmed and compared case-insensitively); normal ratings do not require a locality match. The API calculates rating average, rating count, and vouch count from the review records. Government-ID upload or verification is not implemented and the backend does not collect raw ID data.
+
 ## Phone OTP authentication
 
 The API provides `POST /api/auth/send-otp`, `POST /api/auth/verify-otp`, `GET /api/auth/me`, and `POST /api/auth/logout`. OTPs are six digits, expire after five minutes, allow five verification attempts, and can be requested once per phone every 60 seconds. A new account must supply a name and `CUSTOMER` or `WORKER` role with its verification request. Issued bearer sessions expire after 30 days and can be revoked through logout. OTP values and session tokens are stored only as keyed hashes; set `OTP_PEPPER` to a secret of at least 32 bytes before using these endpoints.
+
+Use `PATCH /api/auth/me/locality` to set the account's locality; neighbor vouches require matching localities for both accounts.
 
 SMS delivery uses Twilio Verify's REST API with a custom six-digit code. Configure `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_VERIFY_SERVICE_SID` in the server environment, in addition to `OTP_PEPPER`; missing configuration returns `503 Service Unavailable`. Never commit these credentials. The API uses Python's standard library for HTTPS requests, and tests mock the Twilio responses without making live calls.
 
@@ -62,6 +66,12 @@ python -m app.scripts.run_subscription_scheduler
 ```
 
 The command logs how many orders it generated and cycles it skipped. It does not start a background scheduler inside the web process, so multiple web workers will not accidentally run duplicate jobs.
+
+## Reviews and neighbor vouches
+
+- `PATCH /api/auth/me/locality` — set the signed-in user's locality.
+- `POST /api/reviews` — review a completed order you placed, with a 1–5 rating, optional comment, and optional neighbor vouch.
+- `GET /api/workers/{worker_id}/reviews` — retrieve paginated reviews and aggregate rating/vouch counts.
 
 ## Run tests
 

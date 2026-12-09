@@ -2,6 +2,7 @@ from app.models.user import User, UserRole
 from app.models.worker import WorkerCategory, WorkerProfile
 from app.models.order import BookingType, JobOrder, OrderStatus
 from app.models.subscription import Subscription, SubscriptionStatus
+from app.models.review import Review
 
 __all__ = [
     "User",
@@ -13,4 +14,5 @@ __all__ = [
     "OrderStatus",
     "Subscription",
     "SubscriptionStatus",
+    "Review",
 ]

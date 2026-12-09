@@ -39,3 +39,33 @@ def get_user_by_phone(
         "SELECT * FROM users WHERE phone = ?", (phone,)
     ).fetchone()
     return User.from_row(row) if row is not None else None
+
+
+def get_user_by_id(
+    connection: sqlite3.Connection,
+    user_id: uuid.UUID,
+) -> User | None:
+    row = connection.execute(
+        "SELECT * FROM users WHERE id = ?",
+        (str(user_id),),
+    ).fetchone()
+    return User.from_row(row) if row is not None else None
+
+
+def update_user_locality(
+    connection: sqlite3.Connection,
+    *,
+    user_id: uuid.UUID,
+    locality: str,
+) -> User | None:
+    normalized_locality = locality.strip()
+    if not normalized_locality:
+        raise ValueError("Locality must not be empty.")
+    with connection:
+        cursor = connection.execute(
+            "UPDATE users SET locality = ? WHERE id = ?",
+            (normalized_locality, str(user_id)),
+        )
+    if cursor.rowcount == 0:
+        return None
+    return get_user_by_id(connection, user_id)
