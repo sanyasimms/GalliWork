@@ -176,6 +176,37 @@ class WorkerEndpointTests(unittest.TestCase):
         self.assertTrue(status_response.json()["is_available"])
         self.assertEqual(status_response.json()["longitude"], 0.01)
 
+    def test_sms_notifications_require_worker_opt_in(self) -> None:
+        worker_token = self.create_account("WORKER")
+        profile = self.create_worker(worker_token)
+        worker_id = profile["user_id"]
+        with closing(connect(self.database_path)) as connection:
+            preference = connection.execute(
+                """
+                SELECT sms_notifications_enabled
+                FROM worker_profiles
+                WHERE user_id = ?
+                """,
+                (worker_id,),
+            ).fetchone()
+        self.assertEqual(preference["sms_notifications_enabled"], 0)
+
+        enabled = self.client.patch(
+            "/api/workers/notifications/sms",
+            headers={"Authorization": f"Bearer {worker_token}"},
+            json={"enabled": True},
+        )
+        disabled = self.client.patch(
+            "/api/workers/notifications/sms",
+            headers={"Authorization": f"Bearer {worker_token}"},
+            json={"enabled": False},
+        )
+
+        self.assertEqual(enabled.status_code, 200)
+        self.assertEqual(enabled.json(), {"enabled": True})
+        self.assertEqual(disabled.status_code, 200)
+        self.assertEqual(disabled.json(), {"enabled": False})
+
     def test_nearby_returns_only_available_matching_workers_within_radius(self) -> None:
         customer_token = self.create_account("CUSTOMER")
         nearby_worker = self.create_account("WORKER")

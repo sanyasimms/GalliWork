@@ -3,6 +3,8 @@ import uuid
 from datetime import datetime
 
 from app.models import BookingType, JobOrder, OrderStatus, UserRole
+from app.repositories.notifications import enqueue_order_notification
+from app.services.notification_messages import build_worker_order_message
 
 ORDER_QUERY = """
     SELECT
@@ -30,6 +32,17 @@ def create_order(
 ) -> JobOrder:
     order_id = uuid.uuid4()
     with connection:
+        worker = connection.execute(
+            """
+            SELECT u.phone, p.sms_notifications_enabled
+            FROM users AS u
+            JOIN worker_profiles AS p ON p.user_id = u.id
+            WHERE u.id = ?
+            """,
+            (str(worker_id),),
+        ).fetchone()
+        if worker is None:
+            raise RuntimeError("Order worker could not be loaded.")
         connection.execute(
             """
             INSERT INTO job_orders (
@@ -53,6 +66,14 @@ def create_order(
                 scheduled_for.isoformat() if scheduled_for else None,
             ),
         )
+        if worker["sms_notifications_enabled"]:
+            enqueue_order_notification(
+                connection,
+                order_id=order_id,
+                worker_id=worker_id,
+                recipient_phone=worker["phone"],
+                message=build_worker_order_message(order_id, booking_type),
+            )
     order = get_order(connection, order_id)
     if order is None:
         raise RuntimeError("Created job order could not be loaded.")

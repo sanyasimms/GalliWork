@@ -25,6 +25,7 @@ class WorkerProfile:
     base_rate: float
     rate_unit: str
     is_available: bool
+    sms_notifications_enabled: bool
     updated_at: datetime
 
     @classmethod
@@ -42,5 +43,6 @@ class WorkerProfile:
             base_rate=row["base_rate"],
             rate_unit=row["rate_unit"],
             is_available=bool(row["is_available"]),
+            sms_notifications_enabled=bool(row["sms_notifications_enabled"]),
             updated_at=updated_at,
         )

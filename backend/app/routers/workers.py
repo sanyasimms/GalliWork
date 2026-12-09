@@ -12,6 +12,7 @@ from app.repositories.workers import (
     get_worker_profile,
     list_available_workers,
     save_worker_profile,
+    set_worker_sms_notifications,
     set_worker_status,
 )
 from app.routers.auth import AuthenticatedSession, get_authenticated_session
@@ -32,6 +33,14 @@ class WorkerStatusRequest(BaseModel):
     is_available: bool
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
+
+
+class WorkerSmsNotificationsRequest(BaseModel):
+    enabled: bool
+
+
+class WorkerSmsNotificationsResponse(BaseModel):
+    enabled: bool
 
 
 class WorkerResponse(BaseModel):
@@ -154,6 +163,28 @@ def update_my_status(
             detail="Create a worker profile before changing availability.",
         )
     return to_worker_response(profile)
+
+
+@router.patch(
+    "/notifications/sms",
+    response_model=WorkerSmsNotificationsResponse,
+)
+def update_my_sms_notifications(
+    request: WorkerSmsNotificationsRequest,
+    session: AuthenticatedSession = Depends(get_authenticated_session),
+    connection: sqlite3.Connection = Depends(get_db),
+) -> WorkerSmsNotificationsResponse:
+    require_worker(session)
+    if not set_worker_sms_notifications(
+        connection,
+        user_id=session.user.id,
+        enabled=request.enabled,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Create a worker profile before setting notification preferences.",
+        )
+    return WorkerSmsNotificationsResponse(enabled=request.enabled)
 
 
 @router.get("/nearby", response_model=list[NearbyWorkerResponse])

@@ -2,7 +2,7 @@
 
 GalliWork is a planned responsive website for discovering and booking trusted neighborhood service providers. It connects residents with local workers such as ironing vendors, tailors, plumbers, electricians, maids, and carpenters—with a focus on recurring small tasks and zero platform commission. The current project scope is a website accessed in a browser; native mobile apps and installable PWA features are out of scope for now.
 
-> **Project status:** The FastAPI backend includes local user persistence, Twilio Verify phone OTP authentication, worker profiles, availability, nearby discovery, one-off bookings, recurring-plan scheduling, reviews, and same-locality neighbor vouches. SMS delivery requires Twilio credentials; identity verification and deployment remain planned.
+> **Project status:** The FastAPI backend includes local user persistence, Twilio Verify phone OTP authentication, worker profiles, availability, nearby discovery, one-off bookings, recurring-plan scheduling, reviews, same-locality neighbor vouches, and opt-in worker SMS order alerts. SMS alerts require separate Twilio Messaging credentials; identity verification and deployment remain planned.
 
 ## The problem
 
@@ -13,7 +13,7 @@ Finding reliable nearby help often depends on word of mouth, while independent n
 - **Nearby discovery:** Find workers within a 2–5 km area, with location pins for street-side vendors.
 - **Two booking flows:** Request pickups for ironing and tailoring, or schedule home visits for repair services.
 - **Recurring plans:** Set up every-two-day, every-three-day, or weekly services; pause or skip a cycle when needed.
-- **Worker-first tools:** Let workers update availability, manage their service location, and receive job alerts.
+- **Worker-first tools:** Let workers update availability, manage their service location, and opt in to SMS job alerts.
 - **Trust and safety:** Support ratings, neighbor vouches, and privacy-conscious identity verification.
 - **Direct payment:** Pay workers directly by UPI or cash, with no platform commission.
 
@@ -49,7 +49,7 @@ The planned data split uses MongoDB for flexible worker and location data, and S
 1. **Foundation:** Set up the API, database schemas, phone OTP authentication, and onboarding.
 2. **Discovery:** Build worker availability, location pinning, identity verification, and nearby search.
 3. **Bookings:** Add pickup and scheduled-visit flows, plus recurring plans with pause and skip controls.
-4. **Trust and launch preparation:** Add notifications, reviews and vouches, Docker packaging, API testing, and deployment.
+4. **Trust and launch preparation:** Add Docker packaging, API testing, and deployment.
 
 ## Success measures
 
