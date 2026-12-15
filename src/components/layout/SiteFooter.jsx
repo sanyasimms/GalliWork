@@ -1,8 +1,6 @@
 import React from "react";
 import { Link } from "react-router";
 import { Wrench, MapPin, Phone, Mail } from "lucide-react";
-import { useApp } from "../../store/AppContext";
-import { PORTAL_HOME } from "../RequirePortal";
 
 const COLS = [
   {
@@ -33,14 +31,12 @@ const COLS = [
 ];
 
 export default function SiteFooter() {
-  const { authUser } = useApp();
-  const logoHome = authUser ? PORTAL_HOME[authUser.role] || "/" : "/";
   return (
     <footer className="mt-16 bg-gw-navy text-gw-cream">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
         <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
-            <Link to={logoHome} onClick={() => window.scrollTo({ top: 0 })} className="flex items-center gap-2 font-extrabold text-xl">
+            <Link to="/discover" onClick={() => window.scrollTo({ top: 0 })} className="flex items-center gap-2 font-extrabold text-xl">
               <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gw-cream text-gw-navy">
                 <Wrench size={19} />
               </span>
