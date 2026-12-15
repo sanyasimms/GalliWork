@@ -80,7 +80,7 @@ export default function DashboardLayout({ role }) {
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <Link to={PORTAL_HOME[role] || `/${role}`} className="flex h-16 items-center gap-2 border-b border-white/10 px-5 font-bold text-white">
+      <Link to="/discover" className="flex h-16 items-center gap-2 border-b border-white/10 px-5 font-bold text-white">
         <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/15">
           <Briefcase size={16} />
         </span>

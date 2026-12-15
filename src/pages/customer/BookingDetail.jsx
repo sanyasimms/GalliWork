@@ -88,6 +88,7 @@ export default function BookingDetail() {
                 ["Date", booking.date],
                 ["Time slot", booking.timeSlot],
                 ["Estimated price", `₹${booking.price}`],
+                ...(booking.orderId ? [["Order", booking.orderId]] : []),
                 ["Payment", `${booking.payment?.method || "—"} · ${booking.payment?.status || "unpaid"}`],
                 ["Created", formatDateTime(booking.createdAt)],
               ].map(([k, v]) => (

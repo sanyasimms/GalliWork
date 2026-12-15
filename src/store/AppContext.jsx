@@ -70,6 +70,7 @@ export function AppProvider({ children }) {
   const [customPlaces, setCustomPlaces] = useState(() => load("gw-places", []));
   const [savedAddresses, setSavedAddresses] = useState(() => load("gw-addresses", []));
   const [activeAddressId, setActiveAddressId] = useState(() => load("gw-active-address", null));
+  const [cart, setCart] = useState(() => load("gw-cart", []));
 
   useEffect(() => save("gw-workers", workers), [workers]);
   useEffect(() => save("gw-bookings", bookings), [bookings]);
@@ -91,6 +92,7 @@ export function AppProvider({ children }) {
   useEffect(() => save("gw-places", customPlaces), [customPlaces]);
   useEffect(() => save("gw-addresses", savedAddresses), [savedAddresses]);
   useEffect(() => save("gw-active-address", activeAddressId), [activeAddressId]);
+  useEffect(() => save("gw-cart", cart), [cart]);
 
   // ---------- selectors ----------
   const getWorker = (id) => workers.find((w) => w.id === id) || null;
@@ -151,6 +153,32 @@ export function AppProvider({ children }) {
   };
 
   const setActiveAddress = (id) => setActiveAddressId(id);
+
+  // ---------- customer service cart (multi-vendor) ----------
+  // Each line = one booking request for a specific worker + service.
+  // key = `${workerId}|${service}` prevents accidental duplicates; qty adds up.
+  const addToCart = ({ workerId, service, categoryId, qty = 1 }) => {
+    const key = `${workerId}|${service}`;
+    setCart((prev) => {
+      const i = prev.findIndex((x) => x.key === key);
+      if (i > -1) {
+        const next = [...prev];
+        next[i] = { ...next[i], qty: next[i].qty + qty };
+        return next;
+      }
+      return [...prev, { key, workerId, service, categoryId, qty, addedAt: Date.now() }];
+    });
+    return key;
+  };
+
+  const updateCartItem = (key, patch) =>
+    setCart((prev) => prev.map((x) => (x.key === key ? { ...x, ...patch } : x)));
+
+  const removeCartItem = (key) => setCart((prev) => prev.filter((x) => x.key !== key));
+
+  const clearCart = () => setCart([]);
+
+  const cartCount = cart.reduce((s, x) => s + (x.qty || 1), 0);
 
   // ---------- booking actions ----------
   const updateBooking = (id, patch) => {
@@ -429,8 +457,9 @@ export function AppProvider({ children }) {
       profile, setProfile,
       customPlaces, allPlaces, getPlace, addCustomPlace, removeCustomPlace,
       savedAddresses, activeAddress, activeAddressId, saveAddress, deleteAddress, setActiveAddress,
+      cart, cartCount, addToCart, updateCartItem, removeCartItem, clearCart,
     }),
-    [workers, bookings, subscriptions, reviews, notifications, chatMessages, favourites, locations, vouches, reports, role, activeLocality, accountStatus, moderationLog, profile, users, session, authUser, customPlaces, allPlaces, savedAddresses, activeAddressId]
+    [workers, bookings, subscriptions, reviews, notifications, chatMessages, favourites, locations, vouches, reports, role, activeLocality, accountStatus, moderationLog, profile, users, session, authUser, customPlaces, allPlaces, savedAddresses, activeAddressId, cart]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

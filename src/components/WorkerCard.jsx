@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link } from "react-router";
-import { MapPin, Star, Heart, BadgeCheck } from "lucide-react";
+import { MapPin, Star, Heart, BadgeCheck, ShoppingCart, Check } from "lucide-react";
 import { useApp } from "../store/AppContext";
 import { getCategory } from "../data/categories";
 import Badge from "./ui/Badge";
@@ -11,9 +11,11 @@ import { cx } from "./ui/cx";
 import { BookingModal } from "../pages/public/WorkerProfile";
 
 export default function WorkerCard({ worker, action, distanceKm }) {
-  const { isFavourite, toggleFavourite } = useApp();
+  const { isFavourite, toggleFavourite, cart, addToCart } = useApp();
   const [bookOpen, setBookOpen] = useState(false);
   const fav = isFavourite(worker.id);
+  const primaryService = worker.services[0];
+  const inCart = cart.some((x) => x.workerId === worker.id && x.service === primaryService);
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-card border border-gw-border bg-gw-surface shadow-card transition-all hover:-translate-y-0.5 hover:shadow-pop">
       <div className="flex items-start justify-between gap-3 p-5 pb-0">
@@ -86,6 +88,17 @@ export default function WorkerCard({ worker, action, distanceKm }) {
             className="flex-1 rounded-btn bg-gw-primary px-3 py-2.5 text-sm font-bold text-white transition-colors hover:bg-gw-primary-dark"
           >
             Book now
+          </button>
+          <button
+            onClick={() => addToCart({ workerId: worker.id, service: primaryService, categoryId: worker.categories[0] })}
+            title={inCart ? "Already in cart — tap to add another" : "Add to cart"}
+            aria-label="Add to cart"
+            className={cx(
+              "rounded-btn border px-3 py-2.5 transition-colors",
+              inCart ? "border-gw-navy bg-gw-navy text-gw-cream" : "border-gw-navy text-gw-navy hover:bg-gw-navy hover:text-gw-cream"
+            )}
+          >
+            {inCart ? <Check size={16} /> : <ShoppingCart size={16} />}
           </button>
         </div>
         {action && <div className="mt-2">{action}</div>}

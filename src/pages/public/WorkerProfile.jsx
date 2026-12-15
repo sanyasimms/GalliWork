@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import {
   MapPin, Phone, Clock, ShieldCheck, BadgeCheck, Heart, Flag,
-  CalendarDays, Zap, CheckCircle2,
+  CalendarDays, Zap, CheckCircle2, ShoppingCart, Check,
 } from "lucide-react";
 import { useApp } from "../../store/AppContext";
 import { getCategory, MICRO_TASK_CATEGORIES } from "../../data/categories";
@@ -213,7 +213,7 @@ export default function WorkerProfile() {
   const { id } = useParams();
   const {
     getWorker, reviews, workerVouches, isFavourite, toggleFavourite,
-    addReport, currentUser,
+    addReport, currentUser, cart, addToCart,
   } = useApp();
   const worker = getWorker(id);
   const [bookOpen, setBookOpen] = useState(false);
@@ -339,12 +339,25 @@ export default function WorkerProfile() {
             <h2 className="text-base font-semibold text-gw-text">Services & rates</h2>
             <div className="mt-3 divide-y divide-gw-border/60">
               {worker.services.map((s) => {
-                const cat = getCategory(worker.categories[0]);
+                const inCart = cart.some((x) => x.workerId === worker.id && x.service === s);
                 return (
-                  <div key={s} className="flex items-center justify-between py-2.5 text-sm">
+                  <div key={s} className="flex items-center justify-between gap-2 py-2.5 text-sm">
                     <span className="text-gw-text">{s}</span>
-                    <span className="font-semibold text-gw-text">
-                      ₹{worker.rate} <span className="font-normal text-gw-muted">{worker.rateUnit}</span>
+                    <span className="flex items-center gap-3">
+                      <span className="font-semibold text-gw-text">
+                        ₹{worker.rate} <span className="font-normal text-gw-muted">{worker.rateUnit}</span>
+                      </span>
+                      <button
+                        onClick={() => addToCart({ workerId: worker.id, service: s, categoryId: worker.categories[0] })}
+                        title={inCart ? "In cart — tap to add another" : "Add to cart"}
+                        aria-label={`Add ${s} to cart`}
+                        className={cx(
+                          "rounded-btn border p-1.5 transition-colors",
+                          inCart ? "border-gw-navy bg-gw-navy text-gw-cream" : "border-gw-border text-gw-navy hover:border-gw-navy hover:bg-gw-navy hover:text-gw-cream"
+                        )}
+                      >
+                        {inCart ? <Check size={14} /> : <ShoppingCart size={14} />}
+                      </button>
                     </span>
                   </div>
                 );

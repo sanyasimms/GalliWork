@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { MapPin, SlidersHorizontal } from "lucide-react";
 import { useApp } from "../../store/AppContext";
-import { CATEGORIES, getCategory } from "../../data/categories";
+import { getCategory } from "../../data/categories";
 import WorkerCard from "../../components/WorkerCard";
 import PageShell from "../../components/layout/PageShell";
 import PageHeader from "../../components/ui/PageHeader";
@@ -34,9 +34,13 @@ const DEFAULT_FILTERS = { availability: "all", minRating: 0, minPrice: "", maxPr
 
 export default function Discover() {
   const { workers, activeLocality, getPlace, activeAddress } = useApp();
-  const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState("");
+  const [params] = useSearchParams();
   const qParam = params.get("q") || "";
+  const [query, setQuery] = useState(qParam);
+  // Keep the search box in sync when arriving via a ?q= link.
+  useEffect(() => {
+    setQuery(qParam);
+  }, [qParam]);
   const [radius, setRadius] = useState(5);
   const [customKm, setCustomKm] = useState("");
   const [customOpen, setCustomOpen] = useState(false);
@@ -51,20 +55,10 @@ export default function Discover() {
 
   const category = params.get("category") || "all";
 
-  useEffect(() => {
-    if (qParam) setQuery(qParam);
-  }, [qParam]);
   const locality = getPlace(activeLocality);
   const localityIsArea = locality && locality.type !== "locality";
   // Precise customer coordinates win over the coarse locality match.
   const custLoc = activeAddress && activeAddress.lat != null ? activeAddress : null;
-
-  const setCategory = (id) => {
-    const next = new URLSearchParams(params);
-    if (id === "all") next.delete("category");
-    else next.set("category", id);
-    setParams(next, { replace: true });
-  };
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -162,34 +156,27 @@ export default function Discover() {
         </p>
       )}
 
-      {/* Search */}
-      <div className="mt-3">
-        <SearchInput value={query} onChange={setQuery} placeholder="Search services or workers…" />
-      </div>
+      {/* Toolbar — search + radius + filters on one row */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-1 basis-48">
+          <SearchInput value={query} onChange={setQuery} placeholder="Search services or workers…" />
+        </div>
 
-      {/* Category chips */}
-      <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-        <Chip active={category === "all"} onClick={() => setCategory("all")}>All</Chip>
-        {CATEGORIES.filter((c) => c.active !== false).map((c) => (
-          <Chip key={c.id} active={category === c.id} onClick={() => setCategory(c.id)}>{c.name}</Chip>
-        ))}
-      </div>
-
-      {/* Filter toolbar — distance + single Filters button */}
-      <div className="mt-3 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
         {/* Distance dropdown */}
         <div className="flex shrink-0 items-center gap-1.5">
+          <MapPin size={15} className="shrink-0 text-gw-navy" />
           <select
             value={customOpen || !DISTANCE_PRESETS.includes(radius) ? "custom" : String(radius)}
             onChange={(e) => {
               if (e.target.value === "custom") { setCustomKm(""); setCustomOpen(true); }
               else { setRadius(Number(e.target.value)); setCustomOpen(false); setCustomKm(""); }
             }}
-            aria-label="Distance"
-            className="w-[7.5rem] rounded-btn border border-gw-border bg-gw-surface px-2.5 py-2 text-sm font-medium text-gw-text focus:border-gw-primary focus:outline-none"
+            aria-label="Search radius"
+            title="Show workers within this distance of your selected address"
+            className="w-[9.5rem] rounded-btn border border-gw-border bg-gw-surface px-2.5 py-2.5 text-sm font-semibold text-gw-navy focus:border-gw-navy focus:outline-none"
           >
-            {DISTANCE_PRESETS.map((r) => <option key={r} value={r}>{r} km</option>)}
-            <option value="custom">Custom…</option>
+            {DISTANCE_PRESETS.map((r) => <option key={r} value={r}>Within {r} km</option>)}
+            <option value="custom">Custom distance</option>
           </select>
           {customOpen && (
             <span className="flex items-center gap-1">
@@ -202,11 +189,11 @@ export default function Discover() {
                 onKeyDown={(e) => e.key === "Enter" && applyCustomDistance()}
                 placeholder="km"
                 aria-label="Custom distance in km"
-                className="w-20 rounded-btn border border-gw-border bg-gw-surface px-2.5 py-2 text-sm focus:border-gw-primary focus:outline-none"
+                className="w-20 rounded-btn border border-gw-border bg-gw-surface px-2.5 py-2.5 text-sm focus:border-gw-navy focus:outline-none"
               />
               <button
                 onClick={applyCustomDistance}
-                className="rounded-btn bg-gw-navy px-2.5 py-2 text-xs font-bold text-gw-cream hover:bg-gw-navy-dark"
+                className="rounded-btn bg-gw-navy px-2.5 py-2.5 text-xs font-bold text-gw-cream hover:bg-gw-navy-dark"
               >
                 Apply
               </button>
@@ -214,14 +201,14 @@ export default function Discover() {
           )}
         </div>
 
-        {/* Single Filters button */}
+        {/* Filters button */}
         <button
           onClick={openFilters}
-          className="inline-flex shrink-0 items-center gap-2 rounded-btn border border-gw-border bg-gw-surface px-3 py-2 text-sm font-semibold text-gw-navy hover:border-gw-primary"
+          className="ml-auto inline-flex w-fit shrink-0 items-center gap-2 rounded-btn bg-gw-navy px-3 py-2.5 text-sm font-semibold text-gw-cream shadow-card transition-colors hover:bg-gw-navy-dark"
         >
           <SlidersHorizontal size={15} /> Filters
           {filterCount > 0 && (
-            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-gw-primary px-1 text-[10px] font-bold text-white">{filterCount}</span>
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-gw-cream px-1 text-[10px] font-bold text-gw-navy">{filterCount}</span>
           )}
         </button>
       </div>
@@ -232,9 +219,9 @@ export default function Discover() {
           <button
             key={c.key}
             onClick={c.clear}
-            className="inline-flex items-center gap-1.5 rounded-full border border-gw-navy/30 bg-gw-sand/50 px-2.5 py-1 text-xs font-semibold text-gw-navy hover:bg-gw-sand"
+            className="inline-flex items-center gap-1.5 rounded-full border border-gw-navy bg-gw-navy px-2.5 py-1 text-xs font-semibold text-gw-cream hover:bg-gw-navy-dark"
           >
-            {c.label} <span className="text-gw-muted">×</span>
+            {c.label} <span className="text-gw-cream/70">×</span>
           </button>
         ))}
         {activeFilterChips.length > 0 && (
@@ -245,7 +232,7 @@ export default function Discover() {
       </div>
 
       {/* Results header */}
-      <p className="mt-3 text-sm font-semibold text-gw-navy">
+      <p className="mt-3 text-sm font-bold text-gw-navy">
         {results.length} worker{results.length === 1 ? "" : "s"} found
       </p>
 
