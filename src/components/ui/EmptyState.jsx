@@ -1,10 +1,16 @@
 import React from "react";
-import { Inbox } from "lucide-react";
+import EmptyArt, { KEYWORDS } from "../illustrations/EmptyArt";
 
-export default function EmptyState({ title, message, action }) {
+function inferArt(title = "", message = "") {
+  const text = `${title} ${message}`;
+  for (const [re, kind] of KEYWORDS) if (re.test(text)) return kind;
+  return "generic";
+}
+
+export default function EmptyState({ title, message, action, art }) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 rounded-card border border-dashed border-gw-border bg-gw-surface p-10 text-center">
-      <Inbox size={36} className="text-gw-muted" />
+      <EmptyArt kind={art || inferArt(title, message)} />
       <div>
         <h3 className="text-base font-semibold text-gw-text">{title}</h3>
         {message && <p className="mt-1 text-sm text-gw-muted">{message}</p>}

@@ -60,7 +60,7 @@ export default function PriceEstimator() {
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label="Category" required>
               <Select value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setService(""); }}>
-                {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {CATEGORIES.filter((c) => c.active !== false).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </Select>
             </Field>
             <Field label="Service">
@@ -119,7 +119,7 @@ export default function PriceEstimator() {
               <span>Estimated total</span>
               <span>₹{estimate.subtotal}</span>
             </div>
-            <div className="rounded-btn bg-teal-50 p-3 text-xs text-gw-muted">
+            <div className="rounded-btn bg-gw-peach p-3 text-xs text-gw-muted">
               Typical range: <span className="font-semibold text-gw-text">₹{estimate.low} – ₹{estimate.high}</span>.
               Workers in your area quote their own rates — check profiles before booking.
             </div>

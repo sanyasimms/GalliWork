@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Siren, ShieldAlert, Phone } from "lucide-react";
-import { useApp, DEMO_USERS } from "../../store/AppContext";
+import { useApp } from "../../store/AppContext";
 import { CATEGORIES, getCategory } from "../../data/categories";
 import PageShell from "../../components/layout/PageShell";
 import PageHeader from "../../components/ui/PageHeader";
@@ -17,7 +17,7 @@ import WorkerCard from "../../components/WorkerCard";
 const EMERGENCY_CATEGORIES = ["plumbers", "electricians", "act", "appliance"];
 
 export default function Emergency() {
-  const { workers, activeLocality, addBooking } = useApp();
+  const { workers, activeLocality, addBooking, myCustomerId, currentUser } = useApp();
   const [categoryId, setCategoryId] = useState("plumbers");
   const [description, setDescription] = useState("");
   const [sent, setSent] = useState(null);
@@ -34,8 +34,8 @@ export default function Emergency() {
 
   const sendRequest = (worker) => {
     const b = addBooking({
-      customer: DEMO_USERS.customer.name,
-      customerId: DEMO_USERS.customer.id,
+      customer: currentUser.name,
+      customerId: myCustomerId,
       workerId: worker.id,
       categoryId,
       service: `${cat.name} — urgent` ,

@@ -4,11 +4,11 @@ import {
   LayoutDashboard, CalendarDays, Heart, RefreshCw, MapPin, User,
   Wrench, Briefcase, Clock, Navigation, Inbox, PlayCircle, Wallet,
   Users, ShieldCheck, FolderTree, ClipboardList, MessageSquareWarning,
-  BarChart3, Bell, LogOut, Menu, X, ChevronDown,
+  BarChart3, Bell, Menu, X,
 } from "lucide-react";
 import { useApp } from "../../store/AppContext";
-import RoleSwitcher from "./RoleSwitcher";
 import { cx } from "../ui/cx";
+import { PORTAL_HOME } from "../RequirePortal";
 
 const NAV = {
   customer: [
@@ -20,15 +20,15 @@ const NAV = {
     { to: "/customer/profile", label: "Profile", icon: User },
   ],
   worker: [
-    { to: "/worker", label: "Overview", icon: LayoutDashboard, end: true },
-    { to: "/worker/profile", label: "Profile", icon: User },
-    { to: "/worker/services", label: "Services & Rates", icon: Wrench },
-    { to: "/worker/availability", label: "Availability", icon: Clock },
-    { to: "/worker/pin", label: "Pin My Spot", icon: Navigation },
-    { to: "/worker/requests", label: "Booking Requests", icon: Inbox },
-    { to: "/worker/jobs", label: "My Jobs", icon: PlayCircle },
-    { to: "/worker/earnings", label: "Earnings", icon: Wallet },
-    { to: "/worker/subscriptions", label: "Subscriptions", icon: RefreshCw },
+    { to: "/partner", label: "Overview", icon: LayoutDashboard, end: true },
+    { to: "/partner/profile", label: "Profile", icon: User },
+    { to: "/partner/services", label: "Services & Rates", icon: Wrench },
+    { to: "/partner/availability", label: "Availability", icon: Clock },
+    { to: "/partner/pin", label: "Pin My Spot", icon: Navigation },
+    { to: "/partner/requests", label: "Booking Requests", icon: Inbox },
+    { to: "/partner/jobs", label: "My Jobs", icon: PlayCircle },
+    { to: "/partner/earnings", label: "Earnings", icon: Wallet },
+    { to: "/partner/subscriptions", label: "Subscriptions", icon: RefreshCw },
   ],
   admin: [
     { to: "/admin", label: "Overview", icon: LayoutDashboard, end: true },
@@ -36,6 +36,7 @@ const NAV = {
     { to: "/admin/workers", label: "Workers & Verification", icon: ShieldCheck },
     { to: "/admin/categories", label: "Categories", icon: FolderTree },
     { to: "/admin/bookings", label: "Bookings", icon: ClipboardList },
+    { to: "/admin/subscriptions", label: "Subscriptions", icon: RefreshCw },
     { to: "/admin/reviews", label: "Reviews", icon: MessageSquareWarning },
     { to: "/admin/reports", label: "Reports", icon: Briefcase },
     { to: "/admin/analytics", label: "Analytics", icon: BarChart3 },
@@ -48,6 +49,12 @@ const TITLES = {
   admin: "Admin dashboard",
 };
 
+const SITE_NAMES = {
+  customer: "GalliWork",
+  worker: "GalliWork Partner",
+  admin: "GalliWork Admin",
+};
+
 function timeAgo(iso) {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);
@@ -58,7 +65,7 @@ function timeAgo(iso) {
 }
 
 export default function DashboardLayout({ role }) {
-  const { currentUser, notifications, markNotificationRead, markAllNotificationsRead, setRole } = useApp();
+  const { currentUser, notifications, markNotificationRead, markAllNotificationsRead } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
   const location = useLocation();
@@ -72,11 +79,16 @@ export default function DashboardLayout({ role }) {
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <Link to={`/${role}`} className="flex h-16 items-center gap-2 border-b border-white/10 px-5 font-bold text-white">
+      <Link to={PORTAL_HOME[role] || `/${role}`} className="flex h-16 items-center gap-2 border-b border-white/10 px-5 font-bold text-white">
         <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/15">
           <Briefcase size={16} />
         </span>
-        GalliWork
+        <span>
+          {SITE_NAMES[role]}
+          <span className="block text-[10px] font-medium uppercase tracking-wider text-white/50">
+            {role === "worker" ? "Partner portal" : role === "admin" ? "Admin console" : "Customer site"}
+          </span>
+        </span>
       </Link>
       <nav className="flex-1 space-y-1 overflow-y-auto p-3">
         {items.map((item) => (
@@ -88,7 +100,7 @@ export default function DashboardLayout({ role }) {
             className={({ isActive }) =>
               cx(
                 "flex items-center gap-3 rounded-btn px-3 py-2.5 text-sm font-medium transition-colors",
-                isActive ? "bg-white/15 text-white" : "text-teal-100/80 hover:bg-white/10 hover:text-white"
+                isActive ? "bg-white/15 text-white" : "text-white/75 hover:bg-white/10 hover:text-white"
               )
             }
           >
@@ -98,12 +110,9 @@ export default function DashboardLayout({ role }) {
         ))}
       </nav>
       <div className="border-t border-white/10 p-3">
-        <Link
-          to="/"
-          className="flex items-center gap-3 rounded-btn px-3 py-2 text-sm font-medium text-teal-100/80 hover:bg-white/10 hover:text-white"
-        >
-          <LogOut size={17} /> Back to website
-        </Link>
+        <div className="px-3 py-2 text-xs text-white/50">
+          {role === "admin" ? "Internal console — restricted access" : role === "worker" ? "Secure partner area" : "Customer account"}
+        </div>
       </div>
     </div>
   );
@@ -136,7 +145,6 @@ export default function DashboardLayout({ role }) {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <RoleSwitcher className="hidden sm:inline-flex" />
             <div className="relative">
               <button
                 onClick={() => setBellOpen((v) => !v)}
@@ -168,7 +176,7 @@ export default function DashboardLayout({ role }) {
                         <button
                           key={n.id}
                           onClick={() => { markNotificationRead(n.id); setBellOpen(false); }}
-                          className={cx("block w-full border-b border-gw-border/60 px-4 py-3 text-left hover:bg-slate-50", !n.read && "bg-teal-50/60")}
+                          className={cx("block w-full border-b border-gw-border/60 px-4 py-3 text-left hover:bg-slate-50", !n.read && "bg-gw-peach/60")}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-sm font-semibold text-gw-text">{n.title}</span>
@@ -182,13 +190,12 @@ export default function DashboardLayout({ role }) {
                 </>
               )}
             </div>
-            <button
-              onClick={() => { setRole("customer"); window.location.href = "/"; }}
+            <Link
+              to={PORTAL_HOME[role] || `/${role}`}
               className="hidden items-center gap-1 rounded-btn border border-gw-border px-3 py-1.5 text-xs font-medium text-gw-muted hover:text-gw-text sm:inline-flex"
-              title="Sign out (demo)"
             >
-              <ChevronDown size={13} /> Sign out
-            </button>
+              Dashboard home
+            </Link>
           </div>
         </header>
 

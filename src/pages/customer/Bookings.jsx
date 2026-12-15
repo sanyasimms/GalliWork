@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { useApp, DEMO } from "../../store/AppContext";
+import { useApp } from "../../store/AppContext";
 import { getCategory } from "../../data/categories";
 import PageShell from "../../components/layout/PageShell";
 import PageHeader from "../../components/ui/PageHeader";
@@ -8,7 +8,7 @@ import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import Tabs from "../../components/ui/Tabs";
 import EmptyState from "../../components/ui/EmptyState";
-import { BookingStatusBadge, CategoryName } from "../../components/BookingBits";
+import { BookingStatusBadge, CategoryName, ACTIVE_STATUSES, OPEN_STATUSES } from "../../components/BookingBits";
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -18,17 +18,17 @@ const FILTERS = [
 ];
 
 export default function CustomerBookings() {
-  const { bookings, getWorker, setBookingStatus, recordPayment } = useApp();
+  const { bookings, getWorker, setBookingStatus, recordPayment, myCustomerId } = useApp();
   const [tab, setTab] = useState("all");
 
   const mine = useMemo(
-    () => bookings.filter((b) => b.customerId === DEMO.customerId),
+    () => bookings.filter((b) => b.customerId === myCustomerId),
     [bookings]
   );
 
   const visible = mine.filter((b) => {
     if (tab === "all") return true;
-    if (tab === "active") return ["pending", "accepted", "in-progress"].includes(b.status);
+    if (tab === "active") return ACTIVE_STATUSES.includes(b.status);
     if (tab === "completed") return b.status === "completed";
     return ["cancelled", "declined"].includes(b.status);
   });
@@ -76,10 +76,10 @@ export default function CustomerBookings() {
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Link to={`/customer/bookings/${b.id}`}><Button size="sm" variant="outline">Details</Button></Link>
-                  {["pending", "accepted"].includes(b.status) && (
+                  {OPEN_STATUSES.includes(b.status) && (
                     <Button size="sm" variant="danger" onClick={() => setBookingStatus(b.id, "cancelled")}>Cancel</Button>
                   )}
-                  {b.status === "accepted" && b.payment?.status !== "paid" && (
+                  {["accepted", "on-the-way", "in-progress", "completed"].includes(b.status) && b.payment?.status !== "paid" && (
                     <>
                       <Button size="sm" onClick={() => recordPayment(b.id, "UPI")}>Paid via UPI</Button>
                       <Button size="sm" variant="outline" onClick={() => recordPayment(b.id, "Cash")}>Paid cash</Button>

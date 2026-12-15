@@ -3,7 +3,6 @@ import { Link, useParams } from "react-router";
 import { Send, MapPin, Star } from "lucide-react";
 import { useApp } from "../../store/AppContext";
 import { getCategory } from "../../data/categories";
-import { LOCALITIES } from "../../data/localities";
 import PageShell from "../../components/layout/PageShell";
 import PageHeader from "../../components/ui/PageHeader";
 import Card from "../../components/ui/Card";
@@ -13,21 +12,14 @@ import Stars from "../../components/ui/Stars";
 import Field from "../../components/ui/Field";
 import Textarea from "../../components/ui/Textarea";
 import EmptyState from "../../components/ui/EmptyState";
-import { BookingStatusBadge, formatDateTime } from "../../components/BookingBits";
+import { BookingStatusBadge, formatDateTime, NEXT_STATUS, NEXT_LABEL, OPEN_STATUSES } from "../../components/BookingBits";
 import { cx } from "../../components/ui/cx";
-
-const NEXT_STATUS = {
-  pending: "accepted",
-  accepted: "in-progress",
-  "in-progress": "completed",
-};
-const NEXT_LABEL = { accepted: "Mark accepted", "in-progress": "Start job", completed: "Mark completed" };
 
 export default function BookingDetail() {
   const { id } = useParams();
   const {
     getBooking, getWorker, chatMessages, sendChatMessage, setBookingStatus,
-    recordPayment, addReview, currentUser,
+    recordPayment, addReview, currentUser, getPlace,
   } = useApp();
   const booking = getBooking(id);
   const [message, setMessage] = useState("");
@@ -51,7 +43,7 @@ export default function BookingDetail() {
   }
 
   const isCustomer = booking.customerId === currentUser.id || currentUser.id === "c1";
-  const locality = booking.location ? LOCALITIES.find((l) => l.id === booking.location) : null;
+  const locality = booking.location ? getPlace(booking.location) : null;
   const alreadyReviewed = false; // reviews are append-only in mock data
 
   const send = () => {
@@ -73,7 +65,7 @@ export default function BookingDetail() {
     setReviewSent(true);
   };
 
-  const paymentActions = ["accepted", "in-progress", "completed"].includes(booking.status) && booking.payment?.status !== "paid";
+  const paymentActions = ["accepted", "on-the-way", "in-progress", "completed"].includes(booking.status) && booking.payment?.status !== "paid";
 
   return (
     <PageShell>
@@ -105,8 +97,13 @@ export default function BookingDetail() {
                 </div>
               ))}
             </dl>
+            {booking.serviceAddress && (
+              <div className="mt-3 flex items-start gap-1.5 text-sm text-gw-muted">
+                <MapPin size={14} className="mt-0.5 shrink-0" /> Service address: {booking.serviceAddress}
+              </div>
+            )}
             {locality && (
-              <div className="mt-3 flex items-center gap-1.5 text-sm text-gw-muted">
+              <div className="mt-1 flex items-center gap-1.5 text-sm text-gw-muted">
                 <MapPin size={14} /> Service area: {locality.name} ({locality.type})
               </div>
             )}
@@ -136,7 +133,7 @@ export default function BookingDetail() {
                   {NEXT_LABEL[booking.status]}
                 </Button>
               )}
-              {["pending", "accepted"].includes(booking.status) && (
+              {OPEN_STATUSES.includes(booking.status) && (
                 <Button variant="outline" onClick={() => setBookingStatus(booking.id, "cancelled")}>Cancel booking</Button>
               )}
               {paymentActions && (
@@ -165,7 +162,7 @@ export default function BookingDetail() {
                   <div key={m.id} className={cx("flex", mine ? "justify-end" : "justify-start")}>
                     <div className={cx("max-w-[75%] rounded-xl px-3 py-2 text-sm", mine ? "bg-gw-primary text-white" : "bg-white text-gw-text shadow-sm")}>
                       {m.text}
-                      <div className={cx("mt-1 text-[10px]", mine ? "text-teal-100" : "text-gw-muted")}>
+                      <div className={cx("mt-1 text-[10px]", mine ? "text-white/80" : "text-gw-muted")}>
                         {formatDateTime(m.time)}
                       </div>
                     </div>
@@ -192,7 +189,7 @@ export default function BookingDetail() {
             <Card>
               <h3 className="text-sm font-semibold text-gw-text">Worker</h3>
               <div className="mt-2 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-teal-50 font-bold text-gw-primary">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gw-peach font-bold text-gw-primary">
                   {worker.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
                 </div>
                 <div>

@@ -1,6 +1,6 @@
 import React from "react";
 
-const COLORS = ["bg-teal-500", "bg-indigo-500", "bg-amber-500", "bg-rose-500", "bg-sky-500", "bg-violet-500"];
+const COLORS = ["bg-gw-peach", "bg-gw-sand", "bg-gw-mint", "bg-gw-butter", "bg-gw-rose", "bg-gw-lilac"];
 
 function colorFor(name) {
   let h = 0;

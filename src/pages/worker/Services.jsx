@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { useApp, DEMO } from "../../store/AppContext";
+import { useApp } from "../../store/AppContext";
 import PageShell from "../../components/layout/PageShell";
 import PageHeader from "../../components/ui/PageHeader";
 import Card from "../../components/ui/Card";
@@ -14,8 +14,8 @@ import { getCategory } from "../../data/categories";
 const RATE_UNITS = ["per task", "per visit", "per hour", "per sq ft"];
 
 export default function Services() {
-  const { getWorker, updateWorker } = useApp();
-  const worker = getWorker(DEMO.workerId);
+  const { getWorker, updateWorker, myWorkerId } = useApp();
+  const worker = getWorker(myWorkerId);
   const [newService, setNewService] = useState("");
   const [rate, setRate] = useState(worker?.rate ?? 0);
   const [rateUnit, setRateUnit] = useState(worker?.rateUnit ?? "per task");

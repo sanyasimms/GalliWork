@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { MapPin, Camera, Navigation } from "lucide-react";
-import { useApp, DEMO } from "../../store/AppContext";
+import { useApp } from "../../store/AppContext";
 import PageShell from "../../components/layout/PageShell";
 import PageHeader from "../../components/ui/PageHeader";
 import Card from "../../components/ui/Card";
@@ -9,23 +9,31 @@ import Field from "../../components/ui/Field";
 import Input from "../../components/ui/Input";
 import Toggle from "../../components/ui/Toggle";
 import Badge from "../../components/ui/Badge";
-import MapView from "../../components/MapView";
+import LocationPickerMap from "../../components/LocationPickerMap";
 
 export default function PinSpot() {
-  const { getWorker, updateWorker } = useApp();
-  const worker = getWorker(DEMO.workerId);
+  const { getWorker, updateWorker, myWorkerId } = useApp();
+  const worker = getWorker(myWorkerId);
   const [form, setForm] = useState({
     available: worker?.pin?.available ?? false,
     landmark: worker?.pin?.landmark || "",
     shopName: worker?.shop?.name || "",
   });
+  const [point, setPoint] = useState(
+    worker?.lat ? { lat: worker.lat, lng: worker.lng, name: worker.pin?.landmark || "", address: "" } : null
+  );
   const [saved, setSaved] = useState(false);
 
   if (!worker) return null;
 
   const save = () => {
     updateWorker(worker.id, {
-      pin: { available: form.available, landmark: form.landmark },
+      ...(point ? { lat: point.lat, lng: point.lng } : {}),
+      pin: {
+        available: form.available,
+        landmark: form.landmark || point?.address || point?.name || "",
+        ...(point ? { lat: point.lat, lng: point.lng } : {}),
+      },
       shop: form.shopName
         ? { name: form.shopName, landmark: form.landmark }
         : worker.shop,
@@ -60,21 +68,27 @@ export default function PinSpot() {
             <Field label="Shop / stall name">
               <Input value={form.shopName} onChange={(e) => setForm({ ...form, shopName: e.target.value })} placeholder="e.g. Sharma Electricals" />
             </Field>
-            <Field label="Landmark description" required>
+            <Field label="Landmark description">
               <Input value={form.landmark} onChange={(e) => setForm({ ...form, landmark: e.target.value })} placeholder="e.g. Near City Hospital, blue gate" />
             </Field>
           </div>
 
           <div className="mt-4">
-            <label className="mb-1.5 block text-sm font-medium text-gw-text">Approximate area</label>
-            <div className="relative h-56 overflow-hidden rounded-card border border-gw-border">
-              <MapView workers={[worker]} />
-              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-                <MapPin size={28} className="fill-gw-danger text-gw-danger" />
-              </div>
+            <label className="mb-1.5 block text-sm font-medium text-gw-text">Pick your spot on the map</label>
+            <div className="h-72 overflow-hidden rounded-card border border-gw-border">
+              <LocationPickerMap
+                initial={point || undefined}
+                confirmLabel="Set my spot"
+                onConfirm={(place) => {
+                  setPoint(place);
+                  if (!form.landmark && place.address) {
+                    setForm((f) => ({ ...f, landmark: place.address.split(",").slice(0, 2).join(",") }));
+                  }
+                }}
+              />
             </div>
             <p className="mt-1.5 text-xs text-gw-muted">
-              Mock map — in production this uses browser geolocation / map picker. Coarse location only; exact GPS is never shown to customers.
+              Tap the map to drop your pin — customers see approximate distance only, never your exact address.
             </p>
           </div>
 
@@ -97,7 +111,8 @@ export default function PinSpot() {
           <Card>
             <h3 className="text-sm font-semibold text-gw-text">Current pin</h3>
             <div className="mt-2 space-y-1.5 text-sm text-gw-muted">
-              <div className="flex items-center gap-1.5"><MapPin size={14} /> {worker.pin?.landmark || "No landmark set"}</div>
+              <div className="flex items-center gap-1.5"><MapPin size={14} /> {worker.pin?.landmark || point?.name || "No landmark set"}</div>
+              {point && <div className="text-xs">{point.lat.toFixed(4)}, {point.lng.toFixed(4)}</div>}
               <Badge tone={worker.pin?.available ? "green" : "gray"}>{worker.pin?.available ? "pin shared" : "pin hidden"}</Badge>
             </div>
           </Card>

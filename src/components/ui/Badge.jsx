@@ -7,8 +7,8 @@ const TONES = {
   amber: "bg-amber-100 text-amber-800",
   blue: "bg-blue-100 text-blue-700",
   gray: "bg-slate-100 text-slate-600",
-  teal: "bg-teal-100 text-teal-800",
-  primary: "bg-teal-50 text-teal-800",
+  teal: "bg-gw-peach text-gw-primary-dark",
+  primary: "bg-gw-peach text-gw-primary-dark",
 };
 
 export default function Badge({ tone = "gray", children, className }) {
