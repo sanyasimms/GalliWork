@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, NavLink } from "react-router";
 import { Menu, X, Wrench } from "lucide-react";
+import RoleSwitcher from "./RoleSwitcher";
 
 const NAV = [
   { to: "/", label: "Home" },
@@ -8,12 +9,6 @@ const NAV = [
   { to: "/categories", label: "Categories" },
   { to: "/price-estimator", label: "Price Estimator" },
   { to: "/emergency", label: "Emergency" },
-];
-
-const ROLES = [
-  { to: "/customer", label: "Customer" },
-  { to: "/worker", label: "Worker" },
-  { to: "/admin", label: "Admin" },
 ];
 
 export default function SiteHeader() {
@@ -42,15 +37,7 @@ export default function SiteHeader() {
           ))}
         </nav>
         <div className="hidden items-center gap-2 md:flex">
-          {ROLES.map((r) => (
-            <Link
-              key={r.to}
-              to={r.to}
-              className="rounded-btn border border-gw-border px-3 py-1.5 text-sm font-medium text-gw-text hover:border-gw-primary hover:text-gw-primary"
-            >
-              {r.label}
-            </Link>
-          ))}
+          <RoleSwitcher />
         </div>
         <button className="rounded-btn p-2 text-gw-muted hover:bg-slate-100 md:hidden" onClick={() => setOpen(!open)} aria-label="Menu">
           {open ? <X size={20} /> : <Menu size={20} />}
@@ -58,7 +45,7 @@ export default function SiteHeader() {
       </div>
       {open && (
         <div className="border-t border-gw-border bg-gw-surface p-3 md:hidden">
-          {[...NAV, ...ROLES].map((item) => (
+          {[...NAV].map((item) => (
             <Link
               key={item.to}
               to={item.to}
@@ -68,6 +55,10 @@ export default function SiteHeader() {
               {item.label}
             </Link>
           ))}
+          <div className="mt-2 border-t border-gw-border px-3 pt-3">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gw-muted">View as</div>
+            <RoleSwitcher onSwitch={() => setOpen(false)} className="w-full justify-center" />
+          </div>
         </div>
       )}
     </header>

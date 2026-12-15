@@ -1,12 +1,15 @@
 import React from "react";
 import { Link } from "react-router";
-import { MapPin, Star } from "lucide-react";
+import { MapPin, Star, Heart } from "lucide-react";
+import { useApp } from "../store/AppContext";
 import { getCategory } from "../data/categories";
 import Badge from "./ui/Badge";
 import Stars from "./ui/Stars";
 import CategoryIcon from "./ui/CategoryIcon";
 
-export default function WorkerCard({ worker }) {
+export default function WorkerCard({ worker, action }) {
+  const { isFavourite, toggleFavourite } = useApp();
+  const fav = isFavourite(worker.id);
   return (
     <div className="rounded-card border border-gw-border bg-gw-surface p-5 shadow-card transition-shadow hover:shadow-pop">
       <div className="flex items-start justify-between gap-3">
@@ -24,9 +27,18 @@ export default function WorkerCard({ worker }) {
             </div>
           </div>
         </div>
-        <Badge tone={worker.availability === "online" ? "green" : worker.availability === "busy" ? "amber" : "gray"}>
-          {worker.availability}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge tone={worker.availability === "online" ? "green" : worker.availability === "busy" ? "amber" : "gray"}>
+            {worker.availability}
+          </Badge>
+          <button
+            onClick={() => toggleFavourite(worker.id)}
+            aria-label={fav ? "Remove from favourites" : "Save to favourites"}
+            className="rounded-full p-1 text-gw-muted hover:bg-slate-100"
+          >
+            <Heart size={16} className={fav ? "fill-gw-accent text-gw-accent" : ""} />
+          </button>
+        </div>
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {worker.categories.map((c) => {
@@ -53,6 +65,7 @@ export default function WorkerCard({ worker }) {
         <Link to={`/workers/${worker.id}`} className="block rounded-btn bg-gw-primary px-3 py-2 text-center text-sm font-medium text-white hover:bg-gw-primary-dark">
           View profile
         </Link>
+        {action && <div className="mt-2">{action}</div>}
       </div>
     </div>
   );
