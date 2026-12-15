@@ -1,0 +1,83 @@
+// Mock booking orders (frontend-only sample data).
+export const BOOKINGS = [
+  {
+    id: "BW-2401", customer: "Aarav Sharma", customerId: "c1",
+    workerId: "w1", categoryId: "ironing", service: "Steam ironing",
+    type: "micro-task", status: "completed",
+    createdAt: "2026-09-02T10:15:00Z", date: "2026-09-04", timeSlot: "10:00-11:00",
+    price: 150, payment: { method: "UPI", status: "paid", amount: 150 },
+    microTask: { items: 3, notes: "Two shirts and one kurta" }, scheduled: null,
+    notes: "Please deliver before 11:30.",
+  },
+  {
+    id: "BW-2402", customer: "Priya Nair", customerId: "c2",
+    workerId: "w4", categoryId: "electricians", service: "Switches & fans repair",
+    type: "scheduled", status: "accepted",
+    createdAt: "2026-10-01T09:05:00Z", date: "2026-10-05", timeSlot: "14:00-15:00",
+    price: 350, payment: { method: "UPI", status: "unpaid", amount: 0 },
+    microTask: null,
+    scheduled: { description: "Two ceiling fans not working in the living room." },
+    notes: "Access via the side gate.",
+  },
+  {
+    id: "BW-2403", customer: "Rohan Mehta", customerId: "c3",
+    workerId: "w7", categoryId: "act", service: "AC servicing",
+    type: "scheduled", status: "in-progress",
+    createdAt: "2026-12-10T08:40:00Z", date: "2026-12-15", timeSlot: "09:00-11:00",
+    price: 450, payment: { method: "Cash", status: "unpaid", amount: 0 },
+    microTask: null,
+    scheduled: { description: "AC not cooling the bedroom; filter is dirty." },
+    notes: "Second floor bedroom.",
+  },
+  {
+    id: "BW-2404", customer: "Ishita Rao", customerId: "c4",
+    workerId: "w5", categoryId: "maids", service: "Daily cleaning",
+    type: "micro-task", status: "pending",
+    createdAt: "2026-12-13T16:20:00Z", date: "2026-12-15", timeSlot: "09:00-11:00",
+    price: 200, payment: { method: "Cash", status: "unpaid", amount: 0 },
+    microTask: { items: 1, notes: "Two bathrooms and one living room" }, scheduled: null,
+    notes: "Move furniture in the hall first.",
+  },
+  {
+    id: "BW-2405", customer: "Vikram Singh", customerId: "c5",
+    workerId: "w10", categoryId: "cobblers", service: "Shoe repair",
+    type: "micro-task", status: "cancelled",
+    createdAt: "2026-11-20T11:00:00Z", date: "2026-11-22", timeSlot: "17:00-18:00",
+    price: 120, payment: { method: "Cash", status: "refunded", amount: 0 },
+    microTask: { items: 1, notes: "Left shoe, leather" }, scheduled: null,
+    notes: "Customer cancelled before pickup.",
+  },
+  {
+    id: "BW-2406", customer: "Sneha Reddy", customerId: "c6",
+    workerId: "w3", categoryId: "plumbers", service: "Tap repair",
+    type: "scheduled", status: "completed",
+    createdAt: "2026-09-28T07:50:00Z", date: "2026-09-29", timeSlot: "11:00-12:00",
+    price: 300, payment: { method: "Cash", status: "paid", amount: 300 },
+    microTask: null,
+    scheduled: { description: "Bathroom tap leaking constantly." },
+    notes: "Bathroom near the east wall.",
+  },
+  {
+    id: "BW-2407", customer: "Karan Joshi", customerId: "c7",
+    workerId: "w12", categoryId: "cooks", service: "Daily meals",
+    type: "micro-task", status: "accepted",
+    createdAt: "2026-12-12T19:30:00Z", date: "2026-12-14", timeSlot: "08:00-09:00",
+    price: 350, payment: { method: "UPI", status: "unpaid", amount: 0 },
+    microTask: { items: 2, notes: "Lunch for two people" }, scheduled: null,
+    notes: "Meal for office lunch tomorrow.",
+  },
+  {
+    id: "BW-2408", customer: "Dev Patel", customerId: "c8",
+    workerId: "w9", categoryId: "appliance", service: "Refrigerator repair",
+    type: "scheduled", status: "pending",
+    createdAt: "2026-12-14T13:10:00Z", date: "2026-12-20", timeSlot: "10:00-12:00",
+    price: 500, payment: { method: "UPI", status: "unpaid", amount: 0 },
+    microTask: null,
+    scheduled: { description: "Refrigerator not cooling; makes loud noise." },
+    notes: "Kitchen near the wall.",
+  },
+];
+
+export function getBooking(id) {
+  return BOOKINGS.find((b) => b.id === id) || null;
+}
