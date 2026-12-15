@@ -5,8 +5,17 @@ import { SUBSCRIPTIONS } from "../data/subscriptions";
 import { REVIEWS } from "../data/reviews";
 import { NOTIFICATIONS } from "../data/notifications";
 import { CHAT_MESSAGES } from "../data/chat";
+import { CATEGORIES } from "../data/categories";
 
 export const DEMO = { customerId: "c1", workerId: "w1" };
+
+export const ROLES = ["customer", "worker", "admin"];
+
+export const DEMO_USERS = {
+  customer: { id: "c1", name: "Aarav Sharma", phone: "+91 90000 00001" },
+  worker: { id: "w1", name: "Ramesh Yadav", phone: "+91 98765 43210" },
+  admin: { id: "admin", name: "GalliWork Admin", phone: "admin@galliwork.local" },
+};
 
 const AppContext = createContext(null);
 
@@ -38,6 +47,16 @@ export function AppProvider({ children }) {
   const [locations, setLocations] = useState(() => load("gw-locations", ["hostel1"]));
   const [vouches, setVouches] = useState(() => load("gw-vouches", { w1: 12, w4: 9, w7: 5 }));
   const [reports, setReports] = useState(() => load("gw-reports", []));
+  const [role, setRole] = useState(() => {
+    const saved = load("gw-role", "customer");
+    return ROLES.includes(saved) ? saved : "customer";
+  });
+  const [activeLocality, setActiveLocality] = useState(() => load("gw-locality", "indiranagar"));
+  const [categoryStatus, setCategoryStatus] = useState(() => {
+    const saved = load("gw-category-status", {});
+    return Object.fromEntries(CATEGORIES.map((c) => [c.id, saved[c.id] ?? { active: true }]));
+  });
+  const [profile, setProfile] = useState(() => load("gw-profile", null));
 
   useEffect(() => save("gw-workers", workers), [workers]);
   useEffect(() => save("gw-bookings", bookings), [bookings]);
@@ -49,6 +68,10 @@ export function AppProvider({ children }) {
   useEffect(() => save("gw-locations", locations), [locations]);
   useEffect(() => save("gw-vouches", vouches), [vouches]);
   useEffect(() => save("gw-reports", reports), [reports]);
+  useEffect(() => save("gw-role", role), [role]);
+  useEffect(() => save("gw-locality", activeLocality), [activeLocality]);
+  useEffect(() => save("gw-category-status", categoryStatus), [categoryStatus]);
+  useEffect(() => save("gw-profile", profile), [profile]);
 
   // ---------- selectors ----------
   const getWorker = (id) => workers.find((w) => w.id === id) || null;
@@ -156,10 +179,50 @@ export function AppProvider({ children }) {
     setNotifications((prev) => prev.map((n) => (n.for === forUser ? { ...n, read: true } : n)));
   };
 
+  // ---------- extended actions (Phase 2-4 dashboards) ----------
+  const updateWorker = (id, patch) => {
+    setWorkers((prev) => prev.map((w) => (w.id === id ? { ...w, ...patch } : w)));
+  };
+
+  const verifyWorker = (id, identityVerified) => {
+    setWorkers((prev) => prev.map((w) => (w.id === id ? { ...w, identityVerified, verified: identityVerified } : w)));
+  };
+
+  const addSubscription = (data) => {
+    const id = `SUB-${600 + subscriptions.length + 1}`;
+    const nextRun = data.schedule === "weekly"
+      ? new Date(Date.now() + 7 * 86400000).toISOString()
+      : data.schedule === "every 3 days"
+        ? new Date(Date.now() + 3 * 86400000).toISOString()
+        : new Date(Date.now() + 2 * 86400000).toISOString();
+    const sub = { id, status: "active", skipNext: false, nextRun, ...data };
+    setSubscriptions((prev) => [sub, ...prev]);
+    return sub;
+  };
+
+  const moderateReview = (id, action) => {
+    setReviews((prev) => prev.map((r) => (r.id === id ? { ...r, hidden: action === "hide" } : r)));
+  };
+
+  const resolveReport = (id, status) => {
+    setReports((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
+  };
+
+  const toggleCategory = (id) => {
+    setCategoryStatus((prev) => ({
+      ...prev,
+      [id]: { ...prev[id], active: !(prev[id]?.active ?? true) },
+    }));
+  };
+
+  const isCategoryActive = (id) => categoryStatus[id]?.active !== false;
+
   const value = useMemo(
     () => ({
       workers, bookings, subscriptions, reviews, notifications, chatMessages,
-      favourites, locations, vouches, reports,
+      favourites, locations, vouches, reports, role, setRole,
+      currentUser: DEMO_USERS[role] || DEMO_USERS.customer,
+      activeLocality, setActiveLocality,
       getWorker, getBooking, getSubscription,
       workerVouches,
       toggleFavourite, isFavourite: (id) => favourites.includes(id),
@@ -169,8 +232,10 @@ export function AppProvider({ children }) {
       setWorkerAvailability, updateWorkerPin,
       addReview, vouchWorker, addReport,
       sendChatMessage, markNotificationRead, markAllNotificationsRead,
+      updateWorker, verifyWorker, addSubscription, moderateReview, resolveReport,
+      toggleCategory, isCategoryActive, profile, setProfile,
     }),
-    [workers, bookings, subscriptions, reviews, notifications, chatMessages, favourites, locations, vouches, reports]
+    [workers, bookings, subscriptions, reviews, notifications, chatMessages, favourites, locations, vouches, reports, role, activeLocality, categoryStatus, profile]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
