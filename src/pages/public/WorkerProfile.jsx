@@ -4,7 +4,7 @@ import {
   MapPin, Phone, Clock, ShieldCheck, BadgeCheck, Heart, Flag,
   CalendarDays, Zap, CheckCircle2,
 } from "lucide-react";
-import { useApp, DEMO, DEMO_USERS } from "../../store/AppContext";
+import { useApp } from "../../store/AppContext";
 import { getCategory, MICRO_TASK_CATEGORIES } from "../../data/categories";
 import { LOCALITIES } from "../../data/localities";
 import PageShell from "../../components/layout/PageShell";
@@ -23,8 +23,8 @@ import { cx } from "../../components/ui/cx";
 
 const TIME_SLOTS = ["08:00-10:00", "10:00-12:00", "12:00-14:00", "14:00-16:00", "16:00-18:00", "18:00-20:00"];
 
-function BookingModal({ worker, open, onClose, onBooked }) {
-  const { addBooking } = useApp();
+export function BookingModal({ worker, open, onClose, onBooked }) {
+  const { addBooking, myCustomerId, currentUser, activeLocality, allPlaces, savedAddresses, activeAddress, getPlace } = useApp();
   const [step, setStep] = useState("form");
   const [booking, setBooking] = useState(null);
   const [form, setForm] = useState({
@@ -36,6 +36,7 @@ function BookingModal({ worker, open, onClose, onBooked }) {
     timeSlot: TIME_SLOTS[1],
     pickup: "home",
     notes: "",
+    location: activeAddress ? `addr:${activeAddress.id}` : activeLocality || "",
   });
   const [errors, setErrors] = useState({});
 
@@ -54,8 +55,8 @@ function BookingModal({ worker, open, onClose, onBooked }) {
     const isMicro = form.type === "micro-task";
     const price = isMicro ? worker.rate * form.items : worker.rate;
     const b = addBooking({
-      customer: DEMO_USERS.customer.name,
-      customerId: DEMO_USERS.customer.id,
+      customer: currentUser.name,
+      customerId: myCustomerId,
       workerId: worker.id,
       categoryId: catId,
       service: form.service,
@@ -68,6 +69,14 @@ function BookingModal({ worker, open, onClose, onBooked }) {
       notes: form.notes || null,
       payment: { method: "UPI", status: "unpaid", amount: 0 },
       location: worker.location,
+      serviceAddress: (() => {
+        if (form.location?.startsWith("addr:")) {
+          const a = savedAddresses.find((x) => x.id === form.location.slice(5));
+          return a ? `${a.label} — ${[a.flat, a.building, a.street, a.locality, a.city].filter(Boolean).join(", ")}` : null;
+        }
+        const p = getPlace(form.location);
+        return p ? p.name : null;
+      })(),
     });
     setBooking(b);
     setStep("done");
@@ -111,7 +120,7 @@ function BookingModal({ worker, open, onClose, onBooked }) {
                   onClick={() => set("type", t.id)}
                   className={cx(
                     "rounded-btn border p-3 text-left transition-colors",
-                    form.type === t.id ? "border-gw-primary bg-teal-50" : "border-gw-border hover:border-gw-primary/50"
+                    form.type === t.id ? "border-gw-primary bg-gw-peach" : "border-gw-border hover:border-gw-primary/50"
                   )}
                 >
                   <t.icon size={16} className={form.type === t.id ? "text-gw-primary" : "text-gw-muted"} />
@@ -127,6 +136,26 @@ function BookingModal({ worker, open, onClose, onBooked }) {
               {worker.services.map((s) => <option key={s} value={s}>{s}</option>)}
             </Select>
           </Field>
+
+          <Field label="Service location">
+            <Select value={form.location} onChange={(e) => set("location", e.target.value)}>
+              {savedAddresses.length > 0 && (
+                <optgroup label="My addresses">
+                  {savedAddresses.map((a) => (
+                    <option key={a.id} value={`addr:${a.id}`}>{a.label} — {[a.flat, a.locality, a.city].filter(Boolean).join(", ")}</option>
+                  ))}
+                </optgroup>
+              )}
+              <optgroup label="Areas">
+                {allPlaces.map((l) => <option key={l.id} value={l.id}>{l.name}{l.type === "custom" ? " · my pin" : ""}</option>)}
+              </optgroup>
+            </Select>
+          </Field>
+          {!activeAddress && savedAddresses.length === 0 && (
+            <p className="-mt-2 text-xs text-gw-muted">
+              Tip: set your address from the location button at the top of the page for accurate worker matching.
+            </p>
+          )}
 
           {form.type === "micro-task" ? (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -362,7 +391,7 @@ export default function WorkerProfile() {
             <p className="mt-1 text-sm text-gw-muted">{worker.joined}</p>
           </Card>
 
-          <Card className="bg-teal-50/60">
+          <Card className="bg-gw-peach/60">
             <div className="flex items-start gap-2">
               <ShieldCheck size={18} className="mt-0.5 shrink-0 text-gw-primary" />
               <div className="text-xs text-gw-muted">

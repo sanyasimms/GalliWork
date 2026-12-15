@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Pause, Play, SkipForward, XCircle, Plus } from "lucide-react";
-import { useApp, DEMO, DEMO_USERS } from "../../store/AppContext";
+import { useApp } from "../../store/AppContext";
 import PageShell from "../../components/layout/PageShell";
 import PageHeader from "../../components/ui/PageHeader";
 import Card from "../../components/ui/Card";
@@ -26,13 +26,14 @@ export default function Subscriptions() {
   const {
     subscriptions, workers, getWorker, addSubscription,
     toggleSubscriptionPause, setSubscriptionStatus, skipNextSubscription,
+    myCustomerId, currentUser,
   } = useApp();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ workerId: "", service: "", schedule: "every 2 days", preferredTime: "Morning", note: "" });
   const [error, setError] = useState("");
 
   const mine = useMemo(
-    () => subscriptions.filter((s) => s.customerId === DEMO.customerId),
+    () => subscriptions.filter((s) => s.customerId === myCustomerId),
     [subscriptions]
   );
 
@@ -45,8 +46,8 @@ export default function Subscriptions() {
     }
     const worker = getWorker(form.workerId);
     addSubscription({
-      customer: DEMO_USERS.customer.name,
-      customerId: DEMO_USERS.customer.id,
+      customer: currentUser.name,
+      customerId: myCustomerId,
       workerId: form.workerId,
       service: form.service,
       schedule: form.schedule,

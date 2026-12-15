@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import { useApp, DEMO_USERS } from "../../store/AppContext";
-import { LOCALITIES } from "../../data/localities";
+import { useApp } from "../../store/AppContext";
 import PageShell from "../../components/layout/PageShell";
 import PageHeader from "../../components/ui/PageHeader";
 import Card from "../../components/ui/Card";
@@ -10,7 +9,7 @@ import Input from "../../components/ui/Input";
 import Select from "../../components/ui/Select";
 
 export default function CustomerProfile() {
-  const { currentUser, profile, setProfile, activeLocality, locations } = useApp();
+  const { currentUser, profile, setProfile, activeLocality, locations, allPlaces } = useApp();
   const [form, setForm] = useState({
     name: profile?.name || currentUser.name,
     phone: profile?.phone || currentUser.phone,
@@ -41,7 +40,7 @@ export default function CustomerProfile() {
             </Field>
             <Field label="Locality / accommodation">
               <Select value={form.locality} onChange={(e) => setForm({ ...form, locality: e.target.value })}>
-                {LOCALITIES.map((l) => <option key={l.id} value={l.id}>{l.name} · {l.type}</option>)}
+                {allPlaces.map((l) => <option key={l.id} value={l.id}>{l.name} · {l.type}</option>)}
               </Select>
             </Field>
             <Field label="Flat / room / PG details">

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useApp, DEMO } from "../../store/AppContext";
+import { useApp } from "../../store/AppContext";
 import PageShell from "../../components/layout/PageShell";
 import PageHeader from "../../components/ui/PageHeader";
 import Card from "../../components/ui/Card";
@@ -16,8 +16,8 @@ const STATES = [
 ];
 
 export default function Availability() {
-  const { getWorker, setWorkerAvailability, updateWorker } = useApp();
-  const worker = getWorker(DEMO.workerId);
+  const { getWorker, setWorkerAvailability, updateWorker, myWorkerId } = useApp();
+  const worker = getWorker(myWorkerId);
   const [hours, setHours] = useState({ start: worker?.hours?.start || "09:00", end: worker?.hours?.end || "18:00" });
   const [radius, setRadius] = useState(worker?.radiusKm ?? 4);
   const [unavailable, setUnavailable] = useState("");
@@ -44,7 +44,7 @@ export default function Availability() {
                 onClick={() => setWorkerAvailability(worker.id, s.id)}
                 className={cx(
                   "rounded-card border p-4 text-left transition-colors",
-                  worker.availability === s.id ? "border-gw-primary bg-teal-50" : "border-gw-border hover:border-gw-primary/50"
+                  worker.availability === s.id ? "border-gw-primary bg-gw-peach" : "border-gw-border hover:border-gw-primary/50"
                 )}
               >
                 <Badge tone={s.tone}>{s.label}</Badge>
