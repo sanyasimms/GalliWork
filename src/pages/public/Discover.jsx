@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Map as MapIcon, List, MapPin, SlidersHorizontal } from "lucide-react";
+import { MapPin, SlidersHorizontal } from "lucide-react";
 import { useApp } from "../../store/AppContext";
 import { CATEGORIES, getCategory } from "../../data/categories";
 import WorkerCard from "../../components/WorkerCard";
-import MapView from "../../components/MapView";
 import PageShell from "../../components/layout/PageShell";
 import PageHeader from "../../components/ui/PageHeader";
 import SearchInput from "../../components/ui/SearchInput";
 import Chip from "../../components/ui/Chip";
 import EmptyState from "../../components/ui/EmptyState";
+import Modal from "../../components/ui/Modal";
 import { distanceBetween, shortAddress, addressLine } from "../../lib/geo";
 import { cx } from "../../components/ui/cx";
 
@@ -21,11 +21,16 @@ const AVAILABILITY = [
 ];
 
 const SORTS = [
-  { id: "distance", label: "Nearest first" },
-  { id: "rating", label: "Highest rated" },
-  { id: "price-asc", label: "Price: low to high" },
-  { id: "price-desc", label: "Price: high to low" },
+  { id: "nearest", label: "Nearest first" },
+  { id: "rating-desc", label: "Highest rated" },
+  { id: "rating-asc", label: "Lowest rated" },
+  { id: "price-asc", label: "Lowest price" },
+  { id: "price-desc", label: "Highest price" },
+  { id: "reviews", label: "Most reviewed" },
 ];
+
+const DISTANCE_PRESETS = [2, 3, 4, 5];
+const DEFAULT_FILTERS = { availability: "all", minRating: 0, minPrice: "", maxPrice: "", sort: "nearest", verifiedOnly: false };
 
 export default function Discover() {
   const { workers, activeLocality, getPlace, activeAddress } = useApp();
@@ -33,13 +38,16 @@ export default function Discover() {
   const [query, setQuery] = useState("");
   const qParam = params.get("q") || "";
   const [radius, setRadius] = useState(5);
-  const [availability, setAvailability] = useState("all");
-  const [minRating, setMinRating] = useState(0);
-  const [maxPrice, setMaxPrice] = useState("");
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
-  const [sort, setSort] = useState("distance");
-  const [view, setView] = useState("list");
-  const [showFilters, setShowFilters] = useState(false);
+  const [customKm, setCustomKm] = useState("");
+  const [customOpen, setCustomOpen] = useState(false);
+  const [availability, setAvailability] = useState(DEFAULT_FILTERS.availability);
+  const [minRating, setMinRating] = useState(DEFAULT_FILTERS.minRating);
+  const [minPrice, setMinPrice] = useState(DEFAULT_FILTERS.minPrice);
+  const [maxPrice, setMaxPrice] = useState(DEFAULT_FILTERS.maxPrice);
+  const [verifiedOnly, setVerifiedOnly] = useState(DEFAULT_FILTERS.verifiedOnly);
+  const [sort, setSort] = useState(DEFAULT_FILTERS.sort);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draft, setDraft] = useState(null);
 
   const category = params.get("category") || "all";
 
@@ -73,6 +81,7 @@ export default function Discover() {
       }
       if (availability !== "all" && w.availability !== availability) return false;
       if (w.rating < minRating) return false;
+      if (minPrice && w.rate < Number(minPrice)) return false;
       if (maxPrice && w.rate > Number(maxPrice)) return false;
       if (verifiedOnly && !w.identityVerified) return false;
       // Registered workers stay hidden until admin verification is approved.
@@ -86,24 +95,53 @@ export default function Discover() {
     });
     const distOf = (w) => (custLoc ? distanceBetween(custLoc, w) : w.distanceKm);
     const by = {
-      distance: (a, b) => distOf(a) - distOf(b),
-      rating: (a, b) => b.rating - a.rating,
+      nearest: (a, b) => distOf(a) - distOf(b),
+      "rating-desc": (a, b) => b.rating - a.rating,
+      "rating-asc": (a, b) => a.rating - b.rating,
       "price-asc": (a, b) => a.rate - b.rate,
       "price-desc": (a, b) => b.rate - a.rate,
-    }[sort];
+      reviews: (a, b) => b.reviewCount - a.reviewCount,
+    }[sort] || ((a, b) => distOf(a) - distOf(b));
     return [...list].sort(by);
-  }, [workers, category, locality, localityIsArea, custLoc, radius, availability, minRating, maxPrice, verifiedOnly, query, sort]);
+  }, [workers, category, locality, localityIsArea, custLoc, radius, availability, minRating, minPrice, maxPrice, verifiedOnly, query, sort]);
 
   const activeFilterChips = [
-    radius !== 5 && { key: "radius", label: `Within ${radius} km`, clear: () => setRadius(5) },
+    radius !== 5 && { key: "radius", label: `Within ${radius} km`, clear: () => { setRadius(5); setCustomKm(""); setCustomOpen(false); } },
     availability !== "all" && { key: "avail", label: AVAILABILITY.find((a) => a.id === availability)?.label, clear: () => setAvailability("all") },
     minRating > 0 && { key: "rating", label: `${minRating}+ ★`, clear: () => setMinRating(0) },
+    minPrice && { key: "minp", label: `≥ ₹${minPrice}`, clear: () => setMinPrice("") },
     maxPrice && { key: "price", label: `≤ ₹${maxPrice}`, clear: () => setMaxPrice("") },
+    sort !== "nearest" && { key: "sort", label: SORTS.find((s) => s.id === sort)?.label, clear: () => setSort("nearest") },
     verifiedOnly && { key: "verified", label: "Verified", clear: () => setVerifiedOnly(false) },
   ].filter(Boolean);
 
   const clearAllFilters = () => {
-    setRadius(5); setAvailability("all"); setMinRating(0); setMaxPrice(""); setVerifiedOnly(false);
+    setRadius(5); setCustomKm(""); setCustomOpen(false);
+    setAvailability(DEFAULT_FILTERS.availability); setMinRating(DEFAULT_FILTERS.minRating);
+    setMinPrice(DEFAULT_FILTERS.minPrice); setMaxPrice(DEFAULT_FILTERS.maxPrice);
+    setSort(DEFAULT_FILTERS.sort); setVerifiedOnly(DEFAULT_FILTERS.verifiedOnly);
+  };
+
+  const filterCount = [availability !== "all", minRating > 0, minPrice, maxPrice, sort !== "nearest", verifiedOnly].filter(Boolean).length;
+
+  const openFilters = () => {
+    setDraft({ availability, minRating, minPrice, maxPrice, sort, verifiedOnly });
+    setFilterOpen(true);
+  };
+  const applyFilters = () => {
+    if (draft) {
+      setAvailability(draft.availability); setMinRating(Number(draft.minRating) || 0);
+      setMinPrice(draft.minPrice); setMaxPrice(draft.maxPrice);
+      setSort(draft.sort); setVerifiedOnly(!!draft.verifiedOnly);
+    }
+    setFilterOpen(false);
+  };
+  const applyCustomDistance = () => {
+    const v = Number(customKm);
+    if (!Number.isFinite(v) || v <= 0) return;
+    setRadius(v);
+    setCustomOpen(false);
+    setCustomKm("");
   };
 
   return (
@@ -137,75 +175,55 @@ export default function Discover() {
         ))}
       </div>
 
-      {/* Compact filter toolbar — one row on desktop */}
+      {/* Filter toolbar — distance + single Filters button */}
       <div className="mt-3 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
-        <select
-          value={radius}
-          onChange={(e) => setRadius(Number(e.target.value))}
-          aria-label="Search radius"
-          className="w-[5.5rem] shrink-0 rounded-btn border border-gw-border bg-gw-surface px-2.5 py-2 text-sm text-gw-text focus:border-gw-primary focus:outline-none"
-        >
-          {[2, 3, 5].map((r) => <option key={r} value={r}>{r} km</option>)}
-        </select>
-        <select
-          value={availability}
-          onChange={(e) => setAvailability(e.target.value)}
-          aria-label="Availability"
-          className="w-32 shrink-0 rounded-btn border border-gw-border bg-gw-surface px-2.5 py-2 text-sm text-gw-text focus:border-gw-primary focus:outline-none"
-        >
-          {AVAILABILITY.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-        </select>
-        <select
-          value={minRating}
-          onChange={(e) => setMinRating(Number(e.target.value))}
-          aria-label="Minimum rating"
-          className="w-28 shrink-0 rounded-btn border border-gw-border bg-gw-surface px-2.5 py-2 text-sm text-gw-text focus:border-gw-primary focus:outline-none"
-        >
-          <option value={0}>Any rating</option>
-          <option value={4}>4.0+ ★</option>
-          <option value={4.5}>4.5+ ★</option>
-        </select>
-        <input
-          type="number"
-          min="0"
-          value={maxPrice}
-          onChange={(e) => setMaxPrice(e.target.value)}
-          placeholder="Max ₹"
-          aria-label="Maximum rate"
-          className="w-24 shrink-0 rounded-btn border border-gw-border bg-gw-surface px-2.5 py-2 text-sm focus:border-gw-primary focus:outline-none"
-        />
-        <select
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
-          aria-label="Sort results"
-          className="w-40 shrink-0 rounded-btn border border-gw-border bg-gw-surface px-2.5 py-2 text-sm text-gw-text focus:border-gw-primary focus:outline-none"
-        >
-          {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-        </select>
-
-        {/* Advanced filters popover */}
-        <div className="relative shrink-0">
-          <button
-            onClick={() => setShowFilters((v) => !v)}
-            className="inline-flex items-center gap-2 rounded-btn border border-gw-border bg-gw-surface px-3 py-2 text-sm font-medium text-gw-text hover:border-gw-primary"
+        {/* Distance dropdown */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <select
+            value={customOpen || !DISTANCE_PRESETS.includes(radius) ? "custom" : String(radius)}
+            onChange={(e) => {
+              if (e.target.value === "custom") { setCustomKm(""); setCustomOpen(true); }
+              else { setRadius(Number(e.target.value)); setCustomOpen(false); setCustomKm(""); }
+            }}
+            aria-label="Distance"
+            className="w-[7.5rem] rounded-btn border border-gw-border bg-gw-surface px-2.5 py-2 text-sm font-medium text-gw-text focus:border-gw-primary focus:outline-none"
           >
-            <SlidersHorizontal size={15} /> More
-            {verifiedOnly && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-gw-primary px-1 text-[10px] font-bold text-white">1</span>
-            )}
-          </button>
-          {showFilters && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setShowFilters(false)} />
-              <div className="absolute right-0 top-full z-20 mt-2 w-64 rounded-card border border-gw-border bg-gw-surface p-4 shadow-pop">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-gw-text">
-                  <input type="checkbox" checked={verifiedOnly} onChange={(e) => setVerifiedOnly(e.target.checked)} className="h-4 w-4 accent-gw-primary" />
-                  Verified workers only
-                </label>
-              </div>
-            </>
+            {DISTANCE_PRESETS.map((r) => <option key={r} value={r}>{r} km</option>)}
+            <option value="custom">Custom…</option>
+          </select>
+          {customOpen && (
+            <span className="flex items-center gap-1">
+              <input
+                type="number"
+                min="0.5"
+                step="0.5"
+                value={customKm}
+                onChange={(e) => setCustomKm(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && applyCustomDistance()}
+                placeholder="km"
+                aria-label="Custom distance in km"
+                className="w-20 rounded-btn border border-gw-border bg-gw-surface px-2.5 py-2 text-sm focus:border-gw-primary focus:outline-none"
+              />
+              <button
+                onClick={applyCustomDistance}
+                className="rounded-btn bg-gw-navy px-2.5 py-2 text-xs font-bold text-gw-cream hover:bg-gw-navy-dark"
+              >
+                Apply
+              </button>
+            </span>
           )}
         </div>
+
+        {/* Single Filters button */}
+        <button
+          onClick={openFilters}
+          className="inline-flex shrink-0 items-center gap-2 rounded-btn border border-gw-border bg-gw-surface px-3 py-2 text-sm font-semibold text-gw-navy hover:border-gw-primary"
+        >
+          <SlidersHorizontal size={15} /> Filters
+          {filterCount > 0 && (
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-gw-primary px-1 text-[10px] font-bold text-white">{filterCount}</span>
+          )}
+        </button>
       </div>
 
       {/* Active filter chips + result meta */}
@@ -224,27 +242,14 @@ export default function Discover() {
             Clear all
           </button>
         )}
-        <span className="ml-auto text-sm text-gw-muted">{results.length} worker{results.length === 1 ? "" : "s"}</span>
-        <div className="inline-flex shrink-0 rounded-btn border border-gw-border bg-gw-surface p-0.5">
-          {[
-            { id: "list", icon: List, label: "List" },
-            { id: "map", icon: MapIcon, label: "Map" },
-          ].map((v) => (
-            <button
-              key={v.id}
-              onClick={() => setView(v.id)}
-              className={cx(
-                "inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-sm font-medium",
-                view === v.id ? "bg-gw-primary text-white" : "text-gw-muted hover:text-gw-text"
-              )}
-            >
-              <v.icon size={15} /> {v.label}
-            </button>
-          ))}
-        </div>
       </div>
 
-      {/* Results */}
+      {/* Results header */}
+      <p className="mt-3 text-sm font-semibold text-gw-navy">
+        {results.length} worker{results.length === 1 ? "" : "s"} found
+      </p>
+
+      {/* Worker grid */}
       {results.length === 0 ? (
         <div className="mt-4">
           <EmptyState
@@ -252,25 +257,103 @@ export default function Discover() {
             message="Try widening the radius, changing the locality, or clearing some filters."
           />
         </div>
-      ) : view === "map" ? (
-        <div className="mt-4 space-y-4">
-          <div className="relative h-72 overflow-hidden rounded-card border border-gw-border shadow-card">
-            <MapView workers={results} />
-            <div className="absolute bottom-3 left-3 rounded-btn bg-white/90 px-3 py-1.5 text-xs font-medium text-gw-text shadow-card">
-              <MapPin size={12} className="mr-1 inline" />
-              {activeAddress ? shortAddress(activeAddress) : locality ? locality.name : "Selected area"} · {results.length} workers
-            </div>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {results.map((w) => <WorkerCard key={w.id} worker={w} distanceKm={custLoc ? distanceBetween(custLoc, w) : undefined} />)}
-          </div>
-        </div>
       ) : (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="mt-3 grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
           {results.map((w) => <WorkerCard key={w.id} worker={w} distanceKm={custLoc ? distanceBetween(custLoc, w) : undefined} />)}
         </div>
       )}
 
+      {/* Filters modal */}
+      <Modal
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        title="Filters"
+        footer={
+          <>
+            <button
+              onClick={() => setDraft({ ...DEFAULT_FILTERS })}
+              className="mr-auto rounded-btn px-3 py-2 text-sm font-semibold text-gw-muted hover:text-gw-navy"
+            >
+              Clear all
+            </button>
+            <button onClick={() => setFilterOpen(false)} className="rounded-btn border border-gw-border px-4 py-2 text-sm font-semibold text-gw-body hover:bg-gw-sand/50">
+              Cancel
+            </button>
+            <button onClick={applyFilters} className="rounded-btn bg-gw-navy px-5 py-2 text-sm font-bold text-gw-cream hover:bg-gw-navy-dark">
+              Apply filters
+            </button>
+          </>
+        }
+      >
+        {draft && (
+          <div className="space-y-5">
+            <div>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-gw-muted">Availability</p>
+              <div className="flex flex-wrap gap-1.5">
+                {AVAILABILITY.map((a) => (
+                  <Chip key={a.id} active={draft.availability === a.id} onClick={() => setDraft({ ...draft, availability: a.id })}>{a.label}</Chip>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-gw-muted">Minimum rating</p>
+              <div className="flex flex-wrap gap-1.5">
+                {[0, 3, 4, 4.5].map((r) => (
+                  <Chip key={r} active={Number(draft.minRating) === r} onClick={() => setDraft({ ...draft, minRating: r })}>
+                    {r === 0 ? "Any rating" : `${r}+ stars`}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-gw-muted">Price range (₹)</p>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number" min="0" value={draft.minPrice}
+                  onChange={(e) => setDraft({ ...draft, minPrice: e.target.value })}
+                  placeholder="Min"
+                  aria-label="Minimum price"
+                  className="w-full rounded-btn border border-gw-border bg-gw-surface px-3 py-2 text-sm focus:border-gw-primary focus:outline-none"
+                />
+                <span className="text-gw-muted">–</span>
+                <input
+                  type="number" min="0" value={draft.maxPrice}
+                  onChange={(e) => setDraft({ ...draft, maxPrice: e.target.value })}
+                  placeholder="Max"
+                  aria-label="Maximum price"
+                  className="w-full rounded-btn border border-gw-border bg-gw-surface px-3 py-2 text-sm focus:border-gw-primary focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-gw-muted">Sort by</p>
+              <div className="space-y-1">
+                {SORTS.map((s) => (
+                  <button
+                    key={s.id}
+                    onClick={() => setDraft({ ...draft, sort: s.id })}
+                    className={cx(
+                      "flex w-full items-center gap-2 rounded-btn border px-3 py-2 text-left text-sm font-medium transition-colors",
+                      draft.sort === s.id ? "border-gw-navy bg-gw-sand/50 text-gw-navy" : "border-gw-border text-gw-body hover:border-gw-sage"
+                    )}
+                  >
+                    <span className={cx("h-3.5 w-3.5 shrink-0 rounded-full border-2", draft.sort === s.id ? "border-gw-navy bg-gw-navy" : "border-gw-border")} />
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-gw-text">
+              <input type="checkbox" checked={!!draft.verifiedOnly} onChange={(e) => setDraft({ ...draft, verifiedOnly: e.target.checked })} className="h-4 w-4 accent-gw-primary" />
+              Verified workers only
+            </label>
+          </div>
+        )}
+      </Modal>
     </PageShell>
   );
 }

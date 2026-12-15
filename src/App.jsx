@@ -8,7 +8,6 @@ import Landing from "./pages/public/Landing";
 import Categories from "./pages/public/Categories";
 import Discover from "./pages/public/Discover";
 import WorkerProfile from "./pages/public/WorkerProfile";
-import PriceEstimator from "./pages/public/PriceEstimator";
 import Emergency from "./pages/public/Emergency";
 import Signup from "./pages/auth/Signup";
 import Login from "./pages/auth/Login";
@@ -47,7 +46,6 @@ export default function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/discover" element={<Discover />} />
           <Route path="/categories" element={<Categories />} />
-          <Route path="/price-estimator" element={<PriceEstimator />} />
           <Route path="/emergency" element={<Emergency />} />
           <Route path="/workers/:id" element={<WorkerProfile />} />
           <Route path="/signup" element={<Signup lockRole="customer" />} />

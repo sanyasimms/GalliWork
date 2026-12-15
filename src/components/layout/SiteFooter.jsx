@@ -10,7 +10,6 @@ const COLS = [
     links: [
       ["About us", "/"],
       ["Categories", "/categories"],
-      ["Price Estimator", "/price-estimator"],
     ],
   },
   {

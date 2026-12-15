@@ -8,6 +8,7 @@ const TONES = {
   blue: "bg-blue-100 text-blue-700",
   gray: "bg-slate-100 text-slate-600",
   teal: "bg-gw-peach text-gw-primary-dark",
+  sage: "bg-gw-mint text-gw-sage",
   primary: "bg-gw-peach text-gw-primary-dark",
 };
 

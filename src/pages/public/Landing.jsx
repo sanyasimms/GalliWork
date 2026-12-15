@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   Search, MapPin, ArrowRight, Heart, Siren, LayoutGrid,
-  CalendarDays, Calculator, Users, Clock, RefreshCw,
+  CalendarDays, Users, Clock, RefreshCw,
 } from "lucide-react";
 import { useApp } from "../../store/AppContext";
 import { CATEGORIES, getCategory } from "../../data/categories";
@@ -33,7 +33,6 @@ const QUICK_ACTIONS = [
   { to: "/customer/bookings", label: "My Bookings", icon: CalendarDays },
   { to: "/customer/favourites", label: "Favourites", icon: Heart },
   { to: "/customer/subscriptions", label: "Subscriptions", icon: RefreshCw },
-  { to: "/price-estimator", label: "Price Estimator", icon: Calculator },
   { to: "/discover", label: "Nearby Workers", icon: Users },
 ];
 

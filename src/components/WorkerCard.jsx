@@ -17,21 +17,28 @@ export default function WorkerCard({ worker, action, distanceKm }) {
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-card border border-gw-border bg-gw-surface shadow-card transition-all hover:-translate-y-0.5 hover:shadow-pop">
       <div className="flex items-start justify-between gap-3 p-5 pb-0">
-        <div className="flex min-w-0 items-center gap-3">
-          <AvatarArt seed={worker.id} size={54} className="shrink-0 rounded-2xl" />
-          <div className="min-w-0">
-            <Link to={`/workers/${worker.id}`} className="flex items-center gap-1.5 truncate text-base font-bold text-gw-text hover:text-gw-primary">
-              {worker.name}
-              {worker.identityVerified && <BadgeCheck size={16} className="text-gw-info" aria-label="ID verified" />}
-            </Link>
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <AvatarArt seed={worker.id} size={54} className="mt-0.5 shrink-0 rounded-2xl" />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start gap-1">
+              <Link
+                to={`/workers/${worker.id}`}
+                className="line-clamp-2 min-w-0 flex-1 text-base font-bold leading-snug text-gw-navy hover:text-gw-primary-dark"
+              >
+                {worker.name}
+              </Link>
+              {worker.identityVerified && (
+                <BadgeCheck size={16} className="mt-1 shrink-0 text-gw-navy" aria-label="ID verified" />
+              )}
+            </div>
             <div className="mt-0.5 flex items-center gap-1 text-sm text-gw-muted">
               <Star size={13} className="fill-gw-accent text-gw-accent" />
               {worker.rating.toFixed(1)} ({worker.reviewCount} reviews)
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-1.5">
-          <Badge tone={worker.availability === "online" ? "green" : worker.availability === "busy" ? "amber" : "gray"}>
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <Badge tone="sage">
             <span className={cx("h-1.5 w-1.5 rounded-full", worker.availability === "online" ? "bg-gw-success" : worker.availability === "busy" ? "bg-gw-accent" : "bg-slate-400")} />
             {worker.availability === "online" ? "Online" : worker.availability === "busy" ? "Busy" : "Offline"}
           </Badge>
@@ -59,7 +66,7 @@ export default function WorkerCard({ worker, action, distanceKm }) {
       </div>
       <div className="mt-auto flex items-center justify-between border-t border-gw-border/70 px-5 pb-3 pt-3">
         <div>
-          <span className="text-lg font-bold text-gw-text">₹{worker.rate}</span>
+          <span className="text-lg font-bold text-gw-navy">₹{worker.rate}</span>
           <span className="ml-1 text-xs text-gw-muted">{worker.rateUnit}</span>
         </div>
         <span className="inline-flex items-center gap-1 text-sm text-gw-muted">
