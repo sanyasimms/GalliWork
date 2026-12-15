@@ -10,7 +10,6 @@ import { shortAddress } from "../../lib/geo";
 const NAV = [
   { to: "/discover", label: "Discover" },
   { to: "/categories", label: "Categories" },
-  { to: "/price-estimator", label: "Price Estimator" },
 ];
 
 function timeAgo(iso) {

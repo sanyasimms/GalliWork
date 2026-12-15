@@ -4,7 +4,7 @@ import {
   LayoutDashboard, CalendarDays, Heart, RefreshCw, MapPin, User,
   Wrench, Briefcase, Clock, Navigation, Inbox, PlayCircle, Wallet,
   Users, ShieldCheck, FolderTree, ClipboardList, MessageSquareWarning,
-  BarChart3, Bell, Menu, X,
+  BarChart3, Bell, Menu, X, Search,
 } from "lucide-react";
 import { useApp } from "../../store/AppContext";
 import { cx } from "../ui/cx";
@@ -13,6 +13,7 @@ import { PORTAL_HOME } from "../RequirePortal";
 const NAV = {
   customer: [
     { to: "/customer", label: "Overview", icon: LayoutDashboard, end: true },
+    { to: "/discover", label: "Discover", icon: Search },
     { to: "/customer/bookings", label: "Bookings", icon: CalendarDays },
     { to: "/customer/favourites", label: "Favourites", icon: Heart },
     { to: "/customer/subscriptions", label: "Subscriptions", icon: RefreshCw },
@@ -191,10 +192,10 @@ export default function DashboardLayout({ role }) {
               )}
             </div>
             <Link
-              to={PORTAL_HOME[role] || `/${role}`}
+              to={role === "customer" ? "/discover" : PORTAL_HOME[role] || `/${role}`}
               className="hidden items-center gap-1 rounded-btn border border-gw-border px-3 py-1.5 text-xs font-medium text-gw-muted hover:text-gw-text sm:inline-flex"
             >
-              Dashboard home
+              {role === "customer" ? "Discover" : "Dashboard home"}
             </Link>
           </div>
         </header>
