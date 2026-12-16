@@ -32,7 +32,11 @@ export default function SiteHeader() {
   );
   const unread = userNotifications.filter((n) => !n.read).length;
 
-  const logoHome = "/";
+  // Role-aware logo target: workers → partner portal, admins → admin console,
+  // customers and guests → public homepage (unchanged behaviour).
+  const logoHome = authUser?.role === "worker" ? PORTAL_HOME.worker
+    : authUser?.role === "admin" ? PORTAL_HOME.admin
+    : "/";
 
   return (
     <header className="sticky top-0 z-40 border-b border-gw-border bg-gw-cream/95 backdrop-blur">

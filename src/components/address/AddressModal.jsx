@@ -83,8 +83,22 @@ function LabelPicker({ value, onChange }) {
   );
 }
 
-export default function AddressModal({ open, onClose }) {
-  const { savedAddresses, activeAddressId, saveAddress, deleteAddress, setActiveAddress } = useApp();
+/**
+ * Swiggy-style address book. By default it manages the customer's global
+ * saved addresses; pass `addresses`/`activeId`/`onSave`/`onDelete`/`onActivate`
+ * to reuse the same UI for other scopes (e.g. worker working locations).
+ */
+export default function AddressModal({
+  open, onClose, title = "Select service location",
+  addresses, activeId, activeLabel = "current",
+  onSave, onDelete, onActivate, editAddress,
+}) {
+  const ctx = useApp();
+  const savedAddresses = addresses ?? ctx.savedAddresses;
+  const activeAddressId = activeId ?? ctx.activeAddressId;
+  const saveAddress = (a) => (onSave ? onSave(a) : ctx.saveAddress(a));
+  const deleteAddress = (id) => (onDelete ? onDelete(id) : ctx.deleteAddress(id));
+  const setActiveAddress = (id) => (onActivate ? onActivate(id) : ctx.setActiveAddress(id));
   const [step, setStep] = useState("list"); // list | menu | search | geo | map | confirm | form
   const [draft, setDraft] = useState(emptyDraft);
   const [editingId, setEditingId] = useState(null);
@@ -100,7 +114,17 @@ export default function AddressModal({ open, onClose }) {
   const debounce = useRef(null);
 
   useEffect(() => {
-    if (open) { setStep("list"); setDraft(emptyDraft); setEditingId(null); setFormErrors({}); setQuery(""); setSuggestions([]); setGeoState("idle"); setMakeDefault(true); }
+    if (!open) return;
+    setStep("list");
+    setDraft(emptyDraft);
+    setEditingId(null);
+    setFormErrors({});
+    setQuery("");
+    setSuggestions([]);
+    setGeoState("idle");
+    setMakeDefault(true);
+    if (editAddress) startEdit(editAddress);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   // Best-effort PIN → city/state suggestion (free postalpincode.in API, no key).
@@ -218,7 +242,7 @@ export default function AddressModal({ open, onClose }) {
   const hasCoords = draft.lat != null && draft.lng != null;
 
   return (
-    <Modal open={open} onClose={onClose} title="Select service location" className="max-w-2xl">
+    <Modal open={open} onClose={onClose} title={title} className="max-w-2xl">
       {/* ============ LIST ============ */}
       {step === "list" && (
         <div>
@@ -246,7 +270,7 @@ export default function AddressModal({ open, onClose }) {
                   <button onClick={() => goConfirm({ ...emptyDraft, ...a })} className="min-w-0 flex-1 text-left">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-bold text-gw-navy">{a.label}</span>
-                      {active && <Badge tone="green">current</Badge>}
+                      {active && <Badge tone="green">{activeLabel}</Badge>}
                     </div>
                     <div className="truncate text-sm text-gw-body">{shortAddress(a) || a.name}</div>
                     <div className="truncate text-xs text-gw-muted">{fullAddress(a) || a.address}</div>

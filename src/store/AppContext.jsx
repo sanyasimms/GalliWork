@@ -7,6 +7,7 @@ import { NOTIFICATIONS } from "../data/notifications";
 import { CHAT_MESSAGES } from "../data/chat";
 import { CATEGORIES, saveCategories, isCategoryActive } from "../data/categories";
 import { LOCALITIES, getLocality } from "../data/localities";
+import { maskIdNumber } from "../components/IdentityProofForm";
 
 export const DEMO = { customerId: "c1", workerId: "w1" };
 
@@ -70,6 +71,8 @@ export function AppProvider({ children }) {
   const [customPlaces, setCustomPlaces] = useState(() => load("gw-places", []));
   const [savedAddresses, setSavedAddresses] = useState(() => load("gw-addresses", []));
   const [activeAddressId, setActiveAddressId] = useState(() => load("gw-active-address", null));
+  // Worker working locations — separate book from customer saved addresses.
+  const [workLocations, setWorkLocations] = useState(() => load("gw-worklocs", []));
   const [cart, setCart] = useState(() => load("gw-cart", []));
 
   useEffect(() => save("gw-workers", workers), [workers]);
@@ -92,6 +95,7 @@ export function AppProvider({ children }) {
   useEffect(() => save("gw-places", customPlaces), [customPlaces]);
   useEffect(() => save("gw-addresses", savedAddresses), [savedAddresses]);
   useEffect(() => save("gw-active-address", activeAddressId), [activeAddressId]);
+  useEffect(() => save("gw-worklocs", workLocations), [workLocations]);
   useEffect(() => save("gw-cart", cart), [cart]);
 
   // ---------- selectors ----------
@@ -156,6 +160,43 @@ export function AppProvider({ children }) {
   };
 
   const setActiveAddress = (id) => setActiveAddressId(id);
+
+  // ---------- worker working locations ----------
+  // Same address shape as savedAddresses plus worker-specific fields:
+  // isPrimary, public (shop address OK to show), radiusKm (service radius).
+  const saveWorkLocation = (loc) => {
+    const record = {
+      ...loc,
+      id: loc.id || `wl-${Date.now().toString(36)}`,
+      isPrimary: loc.isPrimary ?? false,
+      public: loc.public ?? false,
+      radiusKm: loc.radiusKm ?? 5,
+    };
+    setWorkLocations((prev) => {
+      const i = prev.findIndex((x) => x.id === record.id);
+      const next = i === -1 ? [...prev, record] : prev.map((x) => (x.id === record.id ? record : x));
+      // First location becomes primary automatically.
+      if (!next.some((x) => x.isPrimary)) {
+        const j = next.findIndex((x) => x.id === record.id);
+        if (j > -1) next[j] = { ...next[j], isPrimary: true };
+      }
+      return next;
+    });
+    return record;
+  };
+
+  const deleteWorkLocation = (id) =>
+    setWorkLocations((prev) => {
+      const next = prev.filter((x) => x.id !== id);
+      if (!next.some((x) => x.isPrimary) && next.length) next[0] = { ...next[0], isPrimary: true };
+      return next;
+    });
+
+  const setPrimaryWorkLocation = (id) =>
+    setWorkLocations((prev) => prev.map((x) => ({ ...x, isPrimary: x.id === id })));
+
+  const updateWorkLocation = (id, patch) =>
+    setWorkLocations((prev) => prev.map((x) => (x.id === id ? { ...x, ...patch } : x)));
 
   // ---------- customer service cart (multi-vendor) ----------
   // Each line = one booking request for a specific worker + service.
@@ -407,11 +448,16 @@ export function AppProvider({ children }) {
     return demo;
   };
 
-  const registerWorkerProfile = ({ name, phone, categories, rate, rateUnit, locality, about }) => {
+  const registerWorkerProfile = ({ name, phone, categories, rate, rateUnit, locality, about, identityProof, serviceMode, workLocs }) => {
     const { user } = register({ role: "worker", name, phone });
     const seed = user.id;
     let h = 0;
     for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+    // Primary working location drives public locality, coords and radius.
+    const primary = (workLocs || []).find((l) => l.isPrimary) || (workLocs || [])[0] || null;
+    const localityId = primary?.locality
+      ? LOCALITIES.find((l) => l.name.toLowerCase() === String(primary.locality).toLowerCase())?.id || primary.locality
+      : null;
     const worker = {
       id: `w-${seed}`,
       userId: user.id,
@@ -427,12 +473,22 @@ export function AppProvider({ children }) {
       verified: false,
       identityVerified: false,
       verificationRejection: null,
-      location: locality || "indiranagar",
-      lat: 12.9716 + ((h % 100) - 50) / 2500,
-      lng: 77.5946 + ((h % 80) - 40) / 2500,
-      distanceKm: 1 + (h % 40) / 10,
+      identityProof: identityProof?.number
+        ? {
+            type: identityProof.type || "Aadhaar",
+            maskedNumber: maskIdNumber(identityProof.number),
+            photoName: identityProof.photoName || "",
+            submittedAt: new Date().toISOString(),
+          }
+        : null,
+      location: localityId || locality || "indiranagar",
+      serviceMode: serviceMode || "visit",
+      // Real coords only when the working location has them — never faked.
+      lat: primary?.lat ?? null,
+      lng: primary?.lng ?? null,
+      distanceKm: 1 + (h % 40) / 10, // coarse fallback when customer has no precise address
       hours: { start: "09:00", end: "18:00" },
-      radiusKm: 5,
+      radiusKm: primary?.radiusKm ?? 5,
       pin: { available: false, landmark: "" },
       shop: null,
       tags: [],
@@ -440,6 +496,8 @@ export function AppProvider({ children }) {
       joined: new Date().toISOString().slice(0, 10),
     };
     setWorkers((prev) => [...prev, worker]);
+    // Persist the working locations collected during signup, tagged to this worker.
+    (workLocs || []).forEach((l) => saveWorkLocation({ ...l, workerId: worker.id }));
     return { user, worker };
   };
 
@@ -467,9 +525,10 @@ export function AppProvider({ children }) {
       profile, setProfile,
       customPlaces, allPlaces, getPlace, addCustomPlace, removeCustomPlace,
       savedAddresses, activeAddress, activeAddressId, saveAddress, deleteAddress, setActiveAddress,
+      workLocations, saveWorkLocation, deleteWorkLocation, setPrimaryWorkLocation, updateWorkLocation,
       cart, cartCount, addToCart, updateCartItem, removeCartItem, clearCart,
     }),
-    [workers, bookings, subscriptions, reviews, notifications, chatMessages, favourites, locations, vouches, reports, role, activeLocality, accountStatus, moderationLog, profile, users, session, authUser, customPlaces, allPlaces, savedAddresses, activeAddressId, cart]
+    [workers, bookings, subscriptions, reviews, notifications, chatMessages, favourites, locations, vouches, reports, role, activeLocality, accountStatus, moderationLog, profile, users, session, authUser, customPlaces, allPlaces, savedAddresses, activeAddressId, workLocations, cart]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
