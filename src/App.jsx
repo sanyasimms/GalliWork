@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from "react-router";
+import { Routes, Route, Navigate, useLocation } from "react-router";
 import { AppProvider } from "./store/AppContext";
 import PublicLayout from "./components/layout/PublicLayout";
 import DashboardLayout from "./components/layout/DashboardLayout";
@@ -37,6 +37,13 @@ import AdminReviews from "./pages/admin/Reviews";
 import AdminReports from "./pages/admin/Reports";
 import AdminAnalytics from "./pages/admin/Analytics";
 
+// Legacy /worker/* URLs → /partner/*, preserving the subpath
+// (e.g. /worker/jobs/abc → /partner/jobs/abc).
+function WorkerRedirect() {
+  const { pathname, search } = useLocation();
+  return <Navigate to={pathname.replace(/^\/worker/, "/partner") + search} replace />;
+}
+
 export default function App() {
   return (
     <AppProvider>
@@ -56,9 +63,10 @@ export default function App() {
         <Route path="/admin/login" element={<AdminLogin />} />
         <Route path="/partner/login" element={<Login portal="worker" />} />
         <Route path="/partner/signup" element={<Signup lockRole="worker" />} />
+        <Route path="/partner/register" element={<Navigate to="/partner/signup" replace />} />
 
         {/* Legacy worker URL → partner portal */}
-        <Route path="/worker/*" element={<Navigate to="/partner" replace />} />
+        <Route path="/worker/*" element={<WorkerRedirect />} />
 
         {/* Customer portal — protected */}
         <Route
