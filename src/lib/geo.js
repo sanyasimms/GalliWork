@@ -97,6 +97,7 @@ export function fullAddress(addr) {
     addr.flat,
     addr.floor,
     addr.building,
+    addr.gate,
     addr.street,
     addr.locality,
     addr.city,

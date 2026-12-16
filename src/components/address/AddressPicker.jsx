@@ -73,6 +73,7 @@ export default function AddressPicker({ value, onChange }) {
                 </span>
                 <span className="mt-0.5 block truncate text-sm text-gw-body">{shortAddress(a) || a.address}</span>
                 <span className="block truncate text-xs text-gw-muted">{fullAddress(a) || a.address}</span>
+                {a.directions && <span className="block truncate text-[11px] text-gw-muted">Directions: {a.directions}</span>}
               </span>
             </button>
             {selected && <Check size={16} className="mt-1 shrink-0 text-gw-navy" />}
