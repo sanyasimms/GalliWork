@@ -2,14 +2,14 @@ import React, { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { User, Briefcase, ArrowLeft, ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
 import { useApp } from "../../store/AppContext";
-import { CATEGORIES } from "../../data/categories";
-import { LOCALITIES } from "../../data/localities";
-import Card from "../../components/ui/Card";
+import { CATEGORIES } from "../../data/categories";import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
 import Select from "../../components/ui/Select";
 import Field from "../../components/ui/Field";
 import Badge from "../../components/ui/Badge";
+import IdentityProofForm from "../../components/IdentityProofForm";
+import WorkLocationsPanel from "../../components/worker/WorkLocationsPanel";
 import { cx } from "../../components/ui/cx";
 
 const STEPS = ["role", "phone", "otp", "details", "done"];
@@ -23,6 +23,10 @@ export default function Signup({ lockRole }) {
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [form, setForm] = useState({ name: "", categories: [], rate: "", rateUnit: "per task", locality: "indiranagar", about: "" });
+  const [proof, setProof] = useState({ type: "Aadhaar", number: "", photoName: "" });
+  const [proofError, setProofError] = useState("");
+  const [workLocs, setWorkLocs] = useState([]);
+  const [serviceMode, setServiceMode] = useState("visit");
   const [error, setError] = useState("");
 
   const activeCategories = useMemo(() => CATEGORIES.filter((c) => c.active !== false), []);
@@ -44,11 +48,22 @@ export default function Signup({ lockRole }) {
     if (!form.name.trim()) { setError("Please enter your name"); return; }
     if (role === "worker" && form.categories.length === 0) { setError("Select at least one service category"); return; }
     if (role === "worker" && (!form.rate || Number(form.rate) <= 0)) { setError("Enter your starting price"); return; }
+    if (role === "worker" && proof.number.trim().length < 4) {
+      setProofError("Enter your ID number — it's required for worker verification");
+      return;
+    }
+    if (role === "worker" && workLocs.length === 0) {
+      setError("Add at least one working location");
+      return;
+    }
+    setProofError("");
     try {
       if (role === "worker") {
+        const primary = workLocs.find((l) => l.isPrimary) || workLocs[0];
         registerWorkerProfile({
           name: form.name, phone, categories: form.categories,
-          rate: form.rate, rateUnit: form.rateUnit, locality: form.locality, about: form.about,
+          rate: form.rate, rateUnit: form.rateUnit, locality: primary?.locality || form.locality,
+          about: form.about, identityProof: proof, serviceMode, workLocs,
         });
       } else {
         register({ role: "customer", name: form.name, phone });
@@ -191,14 +206,41 @@ export default function Signup({ lockRole }) {
                       </Select>
                     </Field>
                   </div>
-                  <Field label="Your area">
-                    <Select value={form.locality} onChange={(e) => setForm({ ...form, locality: e.target.value })}>
-                      {LOCALITIES.filter((l) => l.type === "locality").map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-                    </Select>
-                  </Field>
+                  <div>
+                    <p className="mb-1.5 text-sm font-medium text-gw-text">Working location & service area</p>
+                    <WorkLocationsPanel
+                      locations={workLocs}
+                      serviceMode={serviceMode}
+                      onServiceMode={setServiceMode}
+                      onSaveLocation={(rec) =>
+                        setWorkLocs((prev) => {
+                          const i = prev.findIndex((x) => x.id === rec.id);
+                          const next = i === -1 ? [...prev, rec] : prev.map((x) => (x.id === rec.id ? rec : x));
+                          if (!next.some((x) => x.isPrimary)) {
+                            const j = next.findIndex((x) => x.id === rec.id);
+                            if (j > -1) next[j] = { ...next[j], isPrimary: true };
+                          }
+                          return next;
+                        })
+                      }
+                      onDeleteLocation={(id) =>
+                        setWorkLocs((prev) => {
+                          const next = prev.filter((x) => x.id !== id);
+                          if (!next.some((x) => x.isPrimary) && next.length) next[0] = { ...next[0], isPrimary: true };
+                          return next;
+                        })
+                      }
+                      onSetPrimary={(id) => setWorkLocs((prev) => prev.map((x) => ({ ...x, isPrimary: x.id === id })))}
+                    />
+                  </div>
                   <Field label="About your work" hint="Optional — shown on your public profile">
                     <Input value={form.about} onChange={(e) => setForm({ ...form, about: e.target.value })} placeholder="e.g. 5 years experience in ironing & laundry" />
                   </Field>
+                  <div>
+                    <p className="mb-2 text-sm font-semibold text-gw-text">Identity verification <span className="text-gw-danger">*</span></p>
+                    <p className="mb-3 text-xs text-gw-muted">Workers must verify their identity before going live. Admin reviews it privately.</p>
+                    <IdentityProofForm value={proof} onChange={setProof} error={proofError} />
+                  </div>
                   <p className="flex items-start gap-2 rounded-btn bg-gw-mint px-3 py-2.5 text-xs text-gw-body">
                     <ShieldCheck size={15} className="mt-0.5 shrink-0 text-gw-sage" />
                     Your profile goes live after admin verification. Until then customers won't see you in discovery.

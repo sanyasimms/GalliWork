@@ -111,7 +111,16 @@ export default function AdminWorkers() {
                 </div>
               )}
               <div className="mt-3 text-xs text-gw-muted">
-                Identity document: <span className="font-medium">submitted · masked</span> (raw numbers hidden by design)
+                {w.identityProof ? (
+                  <>
+                    Identity proof: <span className="font-medium text-gw-text">{w.identityProof.type} · {w.identityProof.maskedNumber}</span>
+                    {w.identityProof.photoName && <> · photo: {w.identityProof.photoName}</>}
+                    {w.identityProof.submittedAt && <> · submitted {new Date(w.identityProof.submittedAt).toLocaleDateString()}</>}
+                    <span className="block mt-0.5">Raw document numbers are never exposed — only the masked reference.</span>
+                  </>
+                ) : (
+                  <>Identity proof: <span className="font-medium text-gw-danger">not submitted</span> — worker signed up before ID verification was added, or skipped it.</>
+                )}
               </div>
             </Card>
           ))

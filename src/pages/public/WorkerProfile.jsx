@@ -441,6 +441,7 @@ export default function WorkerProfile() {
                   <div className="mt-1 flex items-center gap-1 text-sm text-gw-muted">
                     <MapPin size={14} />
                     {locality ? `${locality.name} · ` : ""}{worker.distanceKm.toFixed(1)} km away
+                    {worker.publicAddress ? ` · ${worker.publicAddress}` : ""}
                   </div>
                 </div>
               </div>
