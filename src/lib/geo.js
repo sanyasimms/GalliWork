@@ -95,6 +95,7 @@ export function fullAddress(addr) {
   if (!addr) return "";
   return [
     addr.flat,
+    addr.floor,
     addr.building,
     addr.street,
     addr.locality,

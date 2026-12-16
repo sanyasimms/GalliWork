@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { WORKERS } from "../data/workers";
 import { BOOKINGS } from "../data/bookings";
 import { SUBSCRIPTIONS } from "../data/subscriptions";
@@ -125,6 +125,7 @@ export function AppProvider({ children }) {
       receiverName: addr.receiverName || "",
       phone: addr.phone || "",
       flat: addr.flat || "",
+      floor: addr.floor || "",
       building: addr.building || "",
       street: addr.street || "",
       locality: addr.locality || "",
@@ -181,12 +182,19 @@ export function AppProvider({ children }) {
   const cartCount = cart.reduce((s, x) => s + (x.qty || 1), 0);
 
   // ---------- booking actions ----------
+  // Sequence ref: bookings.length is stale inside a single checkout loop that
+  // creates several bookings at once, which would mint duplicate ids.
+  const bookingSeq = useRef(
+    Math.max(0, ...bookings.map((b) => (parseInt(String(b.id).replace(/\D/g, ""), 10) || 0) - 2400))
+  );
+
   const updateBooking = (id, patch) => {
     setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)));
   };
 
   const addBooking = (data) => {
-    const id = `BW-${2400 + bookings.length + 1}`;
+    bookingSeq.current += 1;
+    const id = `BW-${2400 + bookingSeq.current}`;
     const booking = {
       id,
       status: "pending",
