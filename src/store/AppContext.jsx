@@ -121,7 +121,7 @@ export function AppProvider({ children }) {
   const saveAddress = (addr) => {
     const record = {
       id: addr.id || `addr-${Date.now().toString(36)}`,
-      label: addr.label || "Home",
+      label: addr.label || "Other",
       receiverName: addr.receiverName || "",
       phone: addr.phone || "",
       flat: addr.flat || "",
@@ -133,6 +133,8 @@ export function AppProvider({ children }) {
       state: addr.state || "",
       pincode: addr.pincode || "",
       landmark: addr.landmark || "",
+      gate: addr.gate || "",
+      directions: addr.directions || "",
       name: addr.name || "",
       address: addr.address || "",
       lat: addr.lat ?? null,
