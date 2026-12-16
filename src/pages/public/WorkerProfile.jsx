@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react";
-import { Link, useParams } from "react-router";
+import React, { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router";
 import {
   MapPin, Phone, Clock, ShieldCheck, BadgeCheck, Heart, Flag,
   CalendarDays, Zap, CheckCircle2, ShoppingCart, Check,
@@ -19,68 +19,175 @@ import Input from "../../components/ui/Input";
 import Select from "../../components/ui/Select";
 import Textarea from "../../components/ui/Textarea";
 import EmptyState from "../../components/ui/EmptyState";
+import AddressPicker from "../../components/address/AddressPicker";
 import { cx } from "../../components/ui/cx";
 
 const TIME_SLOTS = ["08:00-10:00", "10:00-12:00", "12:00-14:00", "14:00-16:00", "16:00-18:00", "18:00-20:00"];
 
-export function BookingModal({ worker, open, onClose, onBooked }) {
-  const { addBooking, myCustomerId, currentUser, activeLocality, allPlaces, savedAddresses, activeAddress, getPlace } = useApp();
-  const [step, setStep] = useState("form");
-  const [booking, setBooking] = useState(null);
-  const [form, setForm] = useState({
-    service: worker.services[0] || "",
-    type: MICRO_TASK_CATEGORIES.some((c) => worker.categories.includes(c)) ? "micro-task" : "scheduled",
-    items: 1,
-    description: "",
-    date: "",
-    timeSlot: TIME_SLOTS[1],
-    pickup: "home",
-    notes: "",
-    location: activeAddress ? `addr:${activeAddress.id}` : activeLocality || "",
-  });
-  const [errors, setErrors] = useState({});
+const defaultForm = (worker, activeAddress, activeLocality) => ({
+  type: MICRO_TASK_CATEGORIES.some((c) => worker.categories.includes(c)) ? "micro-task" : "scheduled",
+  selected: [],
+  qty: {},
+  details: {},
+  description: "",
+  date: "",
+  timeSlot: "",
+  pickup: "home",
+  notes: "",
+  location: activeAddress ? `addr:${activeAddress.id}` : activeLocality || "",
+});
 
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+const ERR_LABELS = {
+  services: "Select at least one service",
+  location: "Choose a service address",
+  date: "Choose a preferred date",
+  timeSlot: "Select a valid time slot",
+  description: "Describe the work",
+};
+const ERR_ORDER = ["services", "location", "date", "timeSlot", "description"];
+
+export function BookingModal({ worker, open, onClose, onBooked, initial, cartKey }) {
+  const { activeLocality, savedAddresses, activeAddress, getPlace, addToCart, updateCartItem } = useApp();
+  const [step, setStep] = useState("form");
+  const [form, setForm] = useState(() => defaultForm(worker, activeAddress, activeLocality));
+  const [errors, setErrors] = useState({});
+  const fieldRefs = {
+    services: React.useRef(null),
+    location: React.useRef(null),
+    date: React.useRef(null),
+    description: React.useRef(null),
+  };
+
+  // Re-seed the form each time the modal opens — supports editing a cart item.
+  useEffect(() => {
+    if (!open) return;
+    setStep("form");
+    setErrors({});
+    const base = defaultForm(worker, activeAddress, activeLocality);
+    if (initial?.service) {
+      setForm({
+        ...base,
+        type: initial.bookingType || base.type,
+        selected: [initial.service],
+        qty: { [initial.service]: initial.items ?? initial.qty ?? 1 },
+        details: initial.details ? { [initial.service]: initial.details } : {},
+        description: initial.description || "",
+        date: initial.date || "",
+        timeSlot: initial.timeSlot || "",
+        pickup: initial.pickup || "home",
+        notes: initial.notes || "",
+        location: initial.location || base.location,
+      });
+    } else {
+      setForm(base);
+    }
+  }, [open, worker, initial, activeAddress, activeLocality]);
+
+  const clearErr = (k) => setErrors((e) => {
+    if (!e[k]) return e;
+    const n = { ...e };
+    delete n[k];
+    return n;
+  });
+  const set = (k, v) => { setForm((f) => ({ ...f, [k]: v })); clearErr(k); };
+
+  const toggleService = (s) => {
+    setForm((f) => {
+      const selected = f.selected.includes(s) ? f.selected.filter((x) => x !== s) : [...f.selected, s];
+      const qty = { ...f.qty };
+      const details = { ...f.details };
+      if (selected.includes(s)) { qty[s] = qty[s] || 1; details[s] = details[s] || ""; }
+      else { delete qty[s]; delete details[s]; }
+      return { ...f, selected, qty, details };
+    });
+    clearErr("services");
+  };
+
+  const setServiceField = (s, k, v) =>
+    setForm((f) => ({ ...f, [k]: { ...f[k], [s]: v } }));
+
+  const isMicro = form.type === "micro-task";
+  const lineQty = (s) => (isMicro ? Math.max(1, form.qty[s] || 1) : 1);
+  const subtotal = form.selected.reduce((sum, s) => sum + worker.rate * lineQty(s), 0);
+
+  const validate = () => {
+    const errs = {};
+    if (form.selected.length === 0) errs.services = ERR_LABELS.services;
+    if (!form.location) errs.location = ERR_LABELS.location;
+    if (!isMicro) {
+      if (!form.date) errs.date = ERR_LABELS.date;
+      if (!form.timeSlot || !TIME_SLOTS.includes(form.timeSlot)) errs.timeSlot = ERR_LABELS.timeSlot;
+      if (!form.description.trim()) errs.description = ERR_LABELS.description;
+    }
+    setErrors(errs);
+    return errs;
+  };
+
+  const scrollToFirstError = (errs) => {
+    const first = ERR_ORDER.find((k) => errs[k] && fieldRefs[k]?.current);
+    fieldRefs[first]?.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+
+  const resolveAddress = () => {
+    if (form.location?.startsWith("addr:")) {
+      const a = savedAddresses.find((x) => x.id === form.location.slice(5));
+      return a ? `${a.label} — ${[a.flat, a.building, a.street, a.locality, a.city].filter(Boolean).join(", ")}` : null;
+    }
+    const p = getPlace(form.location);
+    return p ? p.name : null;
+  };
+
+  const sharedFields = () => ({
+    bookingType: form.type,
+    pickup: form.pickup,
+    date: isMicro ? null : form.date,
+    timeSlot: isMicro ? null : form.timeSlot,
+    notes: form.notes || "",
+    description: form.description || "",
+    location: form.location,
+    serviceAddress: resolveAddress(),
+  });
 
   const submit = () => {
-    const errs = {};
-    if (!form.service) errs.service = "Select a service";
-    if (form.type === "scheduled" && !form.date) errs.date = "Pick a date";
-    if (form.type === "micro-task" && (!form.items || form.items < 1)) errs.items = "Enter at least 1 item";
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
+    const errs = validate();
+    if (Object.keys(errs).length) { scrollToFirstError(errs); return; }
+    const shared = sharedFields();
+    const lines = form.selected.map((s) => ({
+      service: s,
+      qty: lineQty(s),
+      details: form.details[s] || "",
+      price: worker.rate * lineQty(s),
+    }));
 
-    const catId = worker.categories[0];
-    const cat = getCategory(catId);
-    const isMicro = form.type === "micro-task";
-    const price = isMicro ? worker.rate * form.items : worker.rate;
-    const b = addBooking({
-      customer: currentUser.name,
-      customerId: myCustomerId,
-      workerId: worker.id,
-      categoryId: catId,
-      service: form.service,
-      type: form.type,
-      date: isMicro ? new Date().toISOString().slice(0, 10) : form.date,
-      timeSlot: form.timeSlot,
-      price,
-      microTask: isMicro ? { items: form.items, notes: form.notes, pickup: form.pickup } : null,
-      scheduled: isMicro ? null : { description: form.description },
-      notes: form.notes || null,
-      payment: { method: "UPI", status: "unpaid", amount: 0 },
-      location: worker.location,
-      serviceAddress: (() => {
-        if (form.location?.startsWith("addr:")) {
-          const a = savedAddresses.find((x) => x.id === form.location.slice(5));
-          return a ? `${a.label} — ${[a.flat, a.building, a.street, a.locality, a.city].filter(Boolean).join(", ")}` : null;
-        }
-        const p = getPlace(form.location);
-        return p ? p.name : null;
-      })(),
-    });
-    setBooking(b);
-    setStep("done");
-    onBooked && onBooked(b);
+    if (cartKey) {
+      // Edit mode: rewrite this line with the first selected service,
+      // add any additional selections as new lines.
+      const [first, ...rest] = lines;
+      updateCartItem(cartKey, {
+        ...shared,
+        service: first.service,
+        items: first.qty,
+        details: first.details,
+        price: first.price,
+      });
+      rest.forEach((l) => {
+        const key = addToCart({ workerId: worker.id, service: l.service, categoryId: worker.categories[0], qty: l.qty });
+        updateCartItem(key, { ...shared, items: l.qty, details: l.details, price: l.price });
+      });
+    } else {
+      lines.forEach((l) => {
+        const key = addToCart({ workerId: worker.id, service: l.service, categoryId: worker.categories[0], qty: l.qty });
+        updateCartItem(key, {
+          ...shared,
+          service: l.service,
+          items: l.qty,
+          details: l.details,
+          price: l.price,
+        });
+      });
+    }
+    setStep("carted");
+    onBooked && onBooked(null);
   };
 
   const close = () => {
@@ -89,25 +196,39 @@ export function BookingModal({ worker, open, onClose, onBooked }) {
     onClose();
   };
 
+  const errText = (k) => errors[k] && <p className="text-xs font-medium text-gw-danger">{errors[k]}</p>;
+  const errBorder = (k) => (errors[k] ? "border-gw-danger" : "");
+
   return (
-    <Modal open={open} onClose={close} title={step === "done" ? "Booking request sent" : `Book ${worker.name}`} className="max-w-xl">
-      {step === "done" ? (
+    <Modal open={open} onClose={close} title={step === "carted" ? "Added to cart" : `Add to cart — ${worker.name}`} className="max-w-xl">
+      {step === "carted" ? (
         <div className="py-4 text-center">
           <CheckCircle2 size={48} className="mx-auto text-gw-success" />
           <p className="mt-3 text-gw-text">
-            <span className="font-semibold">{booking.id}</span> · {booking.service}
+            <span className="font-semibold">{form.selected.length === 1 ? form.selected[0] : `${form.selected.length} services`}</span> with {worker.name} added to your cart.
           </p>
           <p className="mt-2 text-sm text-gw-muted">
-            Estimated charge ₹{booking.price}. The worker will confirm shortly — you'll get a notification.
-            Pay directly via UPI or cash; GalliWork never holds your money.
+            {isMicro
+              ? "Instant micro-task — quick turnaround. "
+              : `Scheduled for ${form.date} · ${form.timeSlot}. `}
+            Estimated charge ₹{subtotal} ({worker.rateUnit}).
+            Open the cart icon in the header to add more services and confirm everything together.
           </p>
           <div className="mt-5 flex justify-center gap-2">
-            <Link to="/customer/bookings" onClick={close}><Button>View bookings</Button></Link>
-            <Button variant="outline" onClick={close}>Done</Button>
+            <Button onClick={close}>Done</Button>
           </div>
         </div>
       ) : (
         <div className="space-y-4">
+          {Object.keys(errors).length > 0 && (
+            <div className="rounded-btn border border-gw-danger/40 bg-gw-danger/5 p-3">
+              <p className="text-sm font-bold text-gw-danger">Please complete the following:</p>
+              <ul className="mt-1 list-inside list-disc text-sm text-gw-danger">
+                {ERR_ORDER.filter((k) => errors[k]).map((k) => <li key={k}>{errors[k]}</li>)}
+              </ul>
+            </div>
+          )}
+
           <div>
             <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gw-muted">Booking type</span>
             <div className="grid grid-cols-2 gap-2">
@@ -131,62 +252,103 @@ export function BookingModal({ worker, open, onClose, onBooked }) {
             </div>
           </div>
 
-          <Field label="Service" required error={errors.service}>
-            <Select value={form.service} onChange={(e) => set("service", e.target.value)}>
-              {worker.services.map((s) => <option key={s} value={s}>{s}</option>)}
-            </Select>
-          </Field>
-
-          <Field label="Service location">
-            <Select value={form.location} onChange={(e) => set("location", e.target.value)}>
-              {savedAddresses.length > 0 && (
-                <optgroup label="My addresses">
-                  {savedAddresses.map((a) => (
-                    <option key={a.id} value={`addr:${a.id}`}>{a.label} — {[a.flat, a.locality, a.city].filter(Boolean).join(", ")}</option>
-                  ))}
-                </optgroup>
-              )}
-              <optgroup label="Areas">
-                {allPlaces.map((l) => <option key={l.id} value={l.id}>{l.name}{l.type === "custom" ? " · my pin" : ""}</option>)}
-              </optgroup>
-            </Select>
-          </Field>
-          {!activeAddress && savedAddresses.length === 0 && (
-            <p className="-mt-2 text-xs text-gw-muted">
-              Tip: set your address from the location button at the top of the page for accurate worker matching.
-            </p>
-          )}
-
-          {form.type === "micro-task" ? (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Number of items" required error={errors.items}>
-                <Input type="number" min="1" value={form.items} onChange={(e) => set("items", Number(e.target.value))} />
-              </Field>
-              <Field label="Pickup preference">
-                <Select value={form.pickup} onChange={(e) => set("pickup", e.target.value)}>
-                  <option value="home">Pickup from my location</option>
-                  <option value="worker-comes">Worker comes to me</option>
-                  <option value="drop-off">I will drop off</option>
-                </Select>
-              </Field>
+          <div ref={fieldRefs.services}>
+            <span className="mb-1.5 block text-sm font-medium text-gw-text">
+              Services <span className="text-gw-danger">*</span>
+              <span className="ml-1 text-xs font-normal text-gw-muted">select all that apply</span>
+            </span>
+            <div className={cx("rounded-btn border bg-gw-surface", errors.services ? "border-gw-danger" : "border-gw-border")}>
+              {worker.services.map((s) => {
+                const checked = form.selected.includes(s);
+                return (
+                  <div key={s} className="border-b border-gw-border/60 last:border-b-0">
+                    <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-gw-cream/50">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleService(s)}
+                        className="h-4 w-4 accent-gw-navy"
+                      />
+                      <span className="flex-1 text-sm font-medium text-gw-text">{s}</span>
+                      <span className="text-xs font-semibold text-gw-muted">₹{worker.rate} {worker.rateUnit}</span>
+                    </label>
+                    {checked && (
+                      <div className="grid gap-2 px-3 pb-3 pl-10 sm:grid-cols-2">
+                        {isMicro && (
+                          <label className="block">
+                            <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wide text-gw-muted">Quantity</span>
+                            <Input
+                              type="number" min="1"
+                              value={form.qty[s] ?? 1}
+                              onChange={(e) => setServiceField(s, "qty", Math.max(1, Number(e.target.value) || 1))}
+                              className="!py-1.5 text-xs"
+                            />
+                          </label>
+                        )}
+                        <label className={cx("block", isMicro && "sm:col-span-2")}>
+                          <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wide text-gw-muted">
+                            {isMicro ? "Details (pieces, fabric, etc.)" : "Issue / work details"}
+                          </span>
+                          <Input
+                            value={form.details[s] || ""}
+                            onChange={(e) => setServiceField(s, "details", e.target.value)}
+                            placeholder={isMicro ? "e.g. 12 shirts, 4 trousers" : "e.g. Tap leaking in bathroom"}
+                            className="!py-1.5 text-xs"
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Preferred date" required error={errors.date}>
-                <Input type="date" value={form.date} min={new Date().toISOString().slice(0, 10)} onChange={(e) => set("date", e.target.value)} />
-              </Field>
-              <Field label="Time slot">
-                <Select value={form.timeSlot} onChange={(e) => set("timeSlot", e.target.value)}>
-                  {TIME_SLOTS.map((s) => <option key={s} value={s}>{s}</option>)}
-                </Select>
-              </Field>
-            </div>
-          )}
+            {errText("services")}
+            {form.selected.length > 0 && (
+              <p className="mt-1.5 text-xs font-semibold text-gw-navy">
+                {form.selected.length} service{form.selected.length === 1 ? "" : "s"} selected · Estimated subtotal ₹{subtotal}
+              </p>
+            )}
+          </div>
 
-          {form.type === "scheduled" && (
-            <Field label="Describe the work">
-              <Textarea rows={3} value={form.description} onChange={(e) => set("description", e.target.value)} placeholder="e.g. Bathroom tap is leaking; two switches not working…" />
+          <div ref={fieldRefs.location}>
+            <span className="mb-1.5 block text-sm font-medium text-gw-text">
+              Service location <span className="text-gw-danger">*</span>
+            </span>
+            <AddressPicker value={form.location} onChange={(v) => set("location", v)} />
+            {errText("location")}
+          </div>
+
+          {isMicro ? (
+            <Field label="Pickup preference">
+              <Select value={form.pickup} onChange={(e) => set("pickup", e.target.value)}>
+                <option value="home">Pickup from my location</option>
+                <option value="worker-comes">Worker comes to me</option>
+                <option value="drop-off">I will drop off</option>
+              </Select>
             </Field>
+          ) : (
+            <>
+              <div ref={fieldRefs.date} className="grid gap-4 sm:grid-cols-2">
+                <Field label="Preferred date" required>
+                  <Input type="date" value={form.date} min={new Date().toISOString().slice(0, 10)} onChange={(e) => set("date", e.target.value)} className={errBorder("date")} />
+                </Field>
+                <Field label="Time slot" required>
+                  <Select value={form.timeSlot} onChange={(e) => set("timeSlot", e.target.value)} className={errBorder("timeSlot")}>
+                    <option value="" disabled>Select a time</option>
+                    {TIME_SLOTS.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </Select>
+                </Field>
+              </div>
+              {(errors.date || errors.timeSlot) && (
+                <p className="-mt-2 text-xs font-medium text-gw-danger">{errors.date || errors.timeSlot}</p>
+              )}
+              <div ref={fieldRefs.description}>
+                <Field label="Describe the work" required>
+                  <Textarea rows={3} value={form.description} onChange={(e) => set("description", e.target.value)} placeholder="e.g. Bathroom tap is leaking; two switches not working…" className={errBorder("description")} />
+                </Field>
+                {errText("description")}
+              </div>
+            </>
           )}
 
           <Field label="Notes for the worker">
@@ -194,14 +356,16 @@ export function BookingModal({ worker, open, onClose, onBooked }) {
           </Field>
 
           <div className="rounded-btn bg-slate-50 p-3 text-sm text-gw-muted">
-            Estimated charge: <span className="font-semibold text-gw-text">₹{form.type === "micro-task" ? worker.rate * (form.items || 0) : worker.rate}</span>{" "}
+            Estimated subtotal: <span className="font-semibold text-gw-text">₹{subtotal}</span>{" "}
             ({worker.rateUnit}). This is an estimate — final charges are confirmed by the worker after assessing the job.
             Payment is made directly to the worker via UPI or cash.
           </div>
 
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={close}>Cancel</Button>
-            <Button onClick={submit}>Send booking request</Button>
+            <Button onClick={submit}>
+              <ShoppingCart size={15} /> Add to cart{form.selected.length > 1 ? ` · ${form.selected.length} services` : ""} · ₹{subtotal}
+            </Button>
           </div>
         </div>
       )}

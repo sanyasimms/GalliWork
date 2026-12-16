@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Search, LocateFixed, Map as MapIcon, Home, Briefcase, Building2,
   Plus, Pencil, Trash2, Check, Loader2, ChevronRight, Navigation,
+  BedDouble, GraduationCap, Users, MapPin,
 } from "lucide-react";
 import { useApp } from "../../store/AppContext";
 import { searchAddresses, reverseGeocode, getCurrentPosition, shortAddress, fullAddress } from "../../lib/geo";
@@ -14,15 +15,21 @@ import Badge from "../ui/Badge";
 import LocationPickerMap from "../LocationPickerMap";
 import { cx } from "../ui/cx";
 
-const LABELS = [
+export const ADDRESS_TYPES = [
   { id: "Home", icon: Home },
   { id: "Work", icon: Briefcase },
-  { id: "Other", icon: Building2 },
+  { id: "Hostel", icon: BedDouble },
+  { id: "PG", icon: GraduationCap },
+  { id: "Apartment", icon: Building2 },
+  { id: "Society", icon: Users },
+  { id: "Other", icon: MapPin },
 ];
+
+const LABELS = ADDRESS_TYPES;
 
 const emptyDraft = {
   label: "Home", receiverName: "", phone: "",
-  flat: "", building: "", street: "", locality: "", city: "", state: "", pincode: "",
+  flat: "", floor: "", building: "", street: "", locality: "", city: "", state: "", pincode: "",
   landmark: "", name: "", address: "", lat: null, lng: null,
 };
 
@@ -43,18 +50,18 @@ function partsToDraft(parts = {}, lat, lng, display = {}) {
 
 function LabelPicker({ value, onChange }) {
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       {LABELS.map(({ id, icon: Icon }) => (
         <button
           key={id}
           type="button"
           onClick={() => onChange(id)}
           className={cx(
-            "flex flex-1 items-center justify-center gap-1.5 rounded-btn border px-3 py-2 text-sm font-semibold transition-colors",
+            "flex min-w-[4.5rem] flex-1 items-center justify-center gap-1.5 rounded-btn border px-2 py-2 text-xs font-semibold transition-colors",
             value === id ? "border-gw-navy bg-gw-navy text-gw-cream" : "border-gw-border bg-gw-surface text-gw-body hover:border-gw-sage"
           )}
         >
-          <Icon size={14} /> {id}
+          <Icon size={13} /> {id}
         </button>
       ))}
     </div>
@@ -71,10 +78,11 @@ export default function AddressModal({ open, onClose }) {
   const [searching, setSearching] = useState(false);
   const [geoState, setGeoState] = useState("idle"); // idle | loading | error
   const [geoError, setGeoError] = useState("");
+  const [makeDefault, setMakeDefault] = useState(true);
   const debounce = useRef(null);
 
   useEffect(() => {
-    if (open) { setStep("list"); setDraft(emptyDraft); setEditingId(null); setQuery(""); setSuggestions([]); setGeoState("idle"); }
+    if (open) { setStep("list"); setDraft(emptyDraft); setEditingId(null); setQuery(""); setSuggestions([]); setGeoState("idle"); setMakeDefault(true); }
   }, [open]);
 
   // Debounced address search
@@ -118,13 +126,13 @@ export default function AddressModal({ open, onClose }) {
 
   const confirmAddress = () => {
     const saved = saveAddress(draft);
-    setActiveAddress(saved.id);
+    if (makeDefault) setActiveAddress(saved.id);
     onClose();
   };
 
   const saveForm = () => {
     const saved = saveAddress({ ...draft, id: editingId || undefined });
-    setActiveAddress(saved.id);
+    if (makeDefault) setActiveAddress(saved.id);
     onClose();
   };
 
@@ -316,6 +324,9 @@ export default function AddressModal({ open, onClose }) {
             <Field label="Flat / house no.">
               <Input value={draft.flat} onChange={(e) => set("flat", e.target.value)} placeholder="e.g. 302, Tower B" />
             </Field>
+            <Field label="Floor (optional)">
+              <Input value={draft.floor} onChange={(e) => set("floor", e.target.value)} placeholder="e.g. 3rd floor" />
+            </Field>
 
             <div className="rounded-btn bg-gw-bg p-3 sm:col-span-2">
               <div className="text-sm font-bold text-gw-navy">{shortAddress(draft) || draft.name || "Selected location"}</div>
@@ -325,6 +336,10 @@ export default function AddressModal({ open, onClose }) {
             </div>
           </div>
 
+          <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm font-medium text-gw-text">
+            <input type="checkbox" checked={makeDefault} onChange={(e) => setMakeDefault(e.target.checked)} className="h-4 w-4 accent-gw-navy" />
+            Save as my default service address
+          </label>
           <div className="mt-4 flex gap-2">
             <Button variant="outline" onClick={() => setStep("form")}>Edit details</Button>
             <Button className="flex-1" onClick={confirmAddress}>
@@ -344,6 +359,7 @@ export default function AddressModal({ open, onClose }) {
             <Field label="Receiver name"><Input value={draft.receiverName} onChange={(e) => set("receiverName", e.target.value)} /></Field>
             <Field label="Phone"><Input value={draft.phone} onChange={(e) => set("phone", e.target.value)} inputMode="tel" /></Field>
             <Field label="Flat / house no."><Input value={draft.flat} onChange={(e) => set("flat", e.target.value)} /></Field>
+            <Field label="Floor"><Input value={draft.floor} onChange={(e) => set("floor", e.target.value)} placeholder="e.g. 3rd floor" /></Field>
             <Field label="Building / society"><Input value={draft.building} onChange={(e) => set("building", e.target.value)} /></Field>
             <Field label="Street"><Input value={draft.street} onChange={(e) => set("street", e.target.value)} /></Field>
             <Field label="Locality"><Input value={draft.locality} onChange={(e) => set("locality", e.target.value)} /></Field>
@@ -352,7 +368,11 @@ export default function AddressModal({ open, onClose }) {
             <Field label="PIN code"><Input value={draft.pincode} onChange={(e) => set("pincode", e.target.value)} inputMode="numeric" /></Field>
             <Field label="Landmark"><Input value={draft.landmark} onChange={(e) => set("landmark", e.target.value)} /></Field>
           </div>
-          <Button className="mt-4 w-full" onClick={saveForm}><Check size={15} /> Save & set as my location</Button>
+          <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm font-medium text-gw-text">
+            <input type="checkbox" checked={makeDefault} onChange={(e) => setMakeDefault(e.target.checked)} className="h-4 w-4 accent-gw-navy" />
+            Save as my default service address
+          </label>
+          <Button className="mt-4 w-full" onClick={saveForm}><Check size={15} /> Save address</Button>
         </div>
       )}
     </Modal>
