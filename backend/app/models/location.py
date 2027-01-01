@@ -81,7 +81,7 @@ class WorkerLocation(Base):
     service_mode: Mapped[ServiceMode] = mapped_column(
         Enum(ServiceMode, name="service_mode", native_enum=True, values_callable=lambda e: [m.value for m in e]),
         nullable=False,
-        default=ServiceMode.VISIT,
+        default=ServiceMode.VISITS_CUSTOMER,
     )
     is_primary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # Opt-in: only locations flagged public may show shop address on the
