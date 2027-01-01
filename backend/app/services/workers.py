@@ -15,6 +15,7 @@ from app.schemas.worker import (
     WorkerServiceUpdate,
     WorkerServiceCreate,
 )
+from app.services import notifications as notif_svc
 
 
 def get_profile_for_user(db: Session, user: User) -> WorkerProfile | None:
@@ -35,6 +36,13 @@ def create_profile(db: Session, user: User, data) -> WorkerProfile:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Worker profile already exists")
     profile = WorkerProfile(user_id=user.id, **data.model_dump())
     db.add(profile)
+    db.flush()
+    # Profile starts pending — alert admins for verification.
+    notif_svc.notify_all_admins(
+        db, "verification_requested", "Worker profile submitted",
+        f"{profile.display_name} submitted a profile for verification.",
+        related_entity_type="worker_profile", related_entity_id=profile.id,
+    )
     db.commit()
     db.refresh(profile)
     return profile

@@ -8,6 +8,7 @@ from app.db.session import get_db
 from app.models.user import User, UserRole
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
 from app.schemas.user import UserResponse
+from app.services import notifications as notif_svc
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -31,6 +32,13 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         role=UserRole(payload.role),
     )
     db.add(user)
+    db.flush()
+    if user.role == UserRole.WORKER:
+        notif_svc.notify_all_admins(
+            db, "worker_registered", "New worker registered",
+            f"{user.full_name} joined as a worker.",
+            related_entity_type="user", related_entity_id=user.id,
+        )
     db.commit()
     db.refresh(user)
     return user
