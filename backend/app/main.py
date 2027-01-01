@@ -1,9 +1,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.addresses import router as addresses_router
 from app.api.auth import router as auth_router
 from app.api.categories import router as categories_router
 from app.api.services import router as services_router
+from app.api.workers import router as workers_router
 from app.core.config import settings
 
 app = FastAPI(
@@ -35,3 +37,5 @@ def health():
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(categories_router, prefix="/api/v1")
 app.include_router(services_router, prefix="/api/v1")
+app.include_router(workers_router, prefix="/api/v1")
+app.include_router(addresses_router, prefix="/api/v1")

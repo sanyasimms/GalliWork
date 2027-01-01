@@ -17,8 +17,8 @@ class VerificationStatus(str, enum.Enum):
 
 
 class ServiceMode(str, enum.Enum):
-    VISIT = "visit"        # worker travels to the customer
-    SHOP = "shop"          # customer comes to the worker's shop/workplace
+    VISITS_CUSTOMER = "visits_customer"            # worker travels to the customer
+    CUSTOMERS_VISIT_SHOP = "customers_visit_shop"  # customer comes to the worker's shop/workplace
     BOTH = "both"
 
 
