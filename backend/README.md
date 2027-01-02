@@ -1,7 +1,7 @@
 # GalliWork Backend
 
 FastAPI + SQLAlchemy 2.0 + PostgreSQL + Alembic backend for the GalliWork
-React frontend (which lives in the repository root).
+React frontend (which lives in `../frontend`).
 
 ## Stack
 

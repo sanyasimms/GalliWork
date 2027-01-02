@@ -111,3 +111,22 @@ class OrderResponse(BaseModel):
     total_amount: Decimal
     bookings: list[BookingResponse]
     created_at: datetime
+
+
+class ReviewCreate(BaseModel):
+    booking_id: uuid.UUID
+    rating: int = Field(ge=1, le=5)
+    comment: str | None = Field(default=None, max_length=1000)
+
+
+class ReviewResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    booking_id: uuid.UUID
+    customer_id: uuid.UUID
+    customer_name: str
+    worker_id: uuid.UUID
+    rating: int
+    comment: str | None
+    created_at: datetime

@@ -12,6 +12,11 @@ from app.services import notifications as notif_svc
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+# Precomputed hash used only for timing-safe login comparisons —
+# generated once at import so unknown-user logins cost the same as
+# real ones (no account enumeration via response timing).
+_DUMMY_HASH = hash_password("timing-dummy-password")
+
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
@@ -50,8 +55,13 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         or_(User.email == payload.identifier, User.phone == payload.identifier)
     )
     user = db.execute(stmt).scalar_one_or_none()
+    # Always run a hash verification — unknown users get a dummy compare
+    # so response timing doesn't reveal whether the account exists.
+    password_ok = verify_password(
+        payload.password, user.password_hash if user and user.password_hash else _DUMMY_HASH
+    )
     # Same error for unknown user and wrong password — don't leak which.
-    if user is None or user.password_hash is None or not verify_password(payload.password, user.password_hash):
+    if user is None or user.password_hash is None or not password_ok:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models.location import CustomerAddress
 from app.models.user import User
 from app.schemas.address import CustomerAddressUpdate, CustomerAddressWrite
+from app.services.helpers import clean_update_data
 
 
 def get_address_or_404(db: Session, user: User, address_id: uuid.UUID) -> CustomerAddress:
@@ -50,7 +51,7 @@ def create_address(db: Session, user: User, data: CustomerAddressWrite) -> Custo
 
 
 def update_address(db: Session, addr: CustomerAddress, data: CustomerAddressUpdate) -> CustomerAddress:
-    changes = data.model_dump(exclude_unset=True)
+    changes = clean_update_data(CustomerAddress, data.model_dump(exclude_unset=True))
     for field, value in changes.items():
         setattr(addr, field, value)
     if changes.get("is_default"):

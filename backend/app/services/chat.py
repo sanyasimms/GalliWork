@@ -115,7 +115,10 @@ def list_messages(db: Session, conv: Conversation, user: User, page: int, page_s
     base = select(Message).where(Message.conversation_id == conv.id)
     total = db.execute(select(func.count(Message.id)).where(Message.conversation_id == conv.id)).scalar_one()
     msgs = db.execute(
-        base.order_by(Message.created_at.desc()).offset((page - 1) * page_size).limit(page_size)
+        base.options(selectinload(Message.sender))
+        .order_by(Message.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
     ).scalars().all()
 
     # Which of these has the current user read?
@@ -135,7 +138,7 @@ def list_messages(db: Session, conv: Conversation, user: User, page: int, page_s
             "sender_name": m.sender.full_name,
             "content": m.content,
             "type": m.type,
-            "read": m.id in read_ids,
+            "read": m.sender_id == user.id or m.id in read_ids,
             "created_at": m.created_at,
         }
         for m in msgs

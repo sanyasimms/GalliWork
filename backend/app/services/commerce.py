@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -23,6 +23,7 @@ from app.models.commerce import (
     CartItem,
     Order,
     PaymentStatus,
+    Review,
 )
 from app.models.location import CustomerAddress
 from app.models.user import User
@@ -36,6 +37,7 @@ from app.schemas.commerce import (
     CartItemUpdate,
     CheckoutRequest,
 )
+from app.services.helpers import clean_update_data
 
 # ---------- cart ----------
 
@@ -71,11 +73,21 @@ def enrich_item(db: Session, item: CartItem) -> CartItemResponse:
 
 
 def cart_response(db: Session, cart: Cart) -> dict:
-    items = [enrich_item(db, i) for i in cart.items]
+    # Eager-load the chain once instead of lazy-loading per item (N+1).
+    items = db.execute(
+        select(CartItem)
+        .options(
+            selectinload(CartItem.worker_service).selectinload(WorkerService.service),
+            selectinload(CartItem.worker_service).selectinload(WorkerService.worker),
+        )
+        .where(CartItem.cart_id == cart.id)
+        .order_by(CartItem.created_at)
+    ).scalars().all()
+    enriched = [enrich_item(db, i) for i in items]
     return {
         "id": cart.id,
-        "items": items,
-        "total": sum((i.line_total for i in items), Decimal("0.00")),
+        "items": enriched,
+        "total": sum((i.line_total for i in enriched), Decimal("0.00")),
         "item_count": sum(i.quantity for i in items),
     }
 
@@ -130,7 +142,7 @@ def get_cart_item_or_404(db: Session, cart: Cart, item_id: uuid.UUID) -> CartIte
 
 
 def update_cart_item(db: Session, item: CartItem, data: CartItemUpdate) -> CartItem:
-    for field, value in data.model_dump(exclude_unset=True).items():
+    for field, value in clean_update_data(CartItem, data.model_dump(exclude_unset=True)).items():
         setattr(item, field, value)
     db.commit()
     db.refresh(item)
@@ -182,8 +194,12 @@ def checkout(db: Session, user: User, data: CheckoutRequest) -> Order:
         if address is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Address not found")
 
-    if data.scheduled_for and data.scheduled_for <= datetime.now(timezone.utc):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Scheduled time must be in the future")
+    if data.scheduled_for:
+        # Naive datetimes are treated as UTC — comparing them against an
+        # aware "now" would otherwise raise TypeError (a 500).
+        sf = data.scheduled_for if data.scheduled_for.tzinfo else data.scheduled_for.replace(tzinfo=timezone.utc)
+        if sf <= datetime.now(timezone.utc):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Scheduled time must be in the future")
 
     # Re-validate every item against live DB state and group by worker.
     # Keep (item, worker_service, service) tuples so snapshots use the
@@ -373,6 +389,32 @@ ALLOWED = {
 }
 
 
+def mark_payment_received(db: Session, booking: Booking, actor: User):
+    """Assigned worker confirms they collected payment directly (cash/UPI).
+    Only the booking's worker may mark it — never the customer, never admin."""
+    profile = db.execute(select(WorkerProfile).where(WorkerProfile.user_id == actor.id)).scalar_one_or_none()
+    if profile is None or profile.id != booking.worker_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
+    if booking.status == BookingStatus.CANCELLED or booking.status == BookingStatus.REJECTED:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Cannot record payment on a {booking.status.value} booking")
+    if booking.payment_status == PaymentStatus.PAID:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Payment already recorded")
+    booking.payment_status = PaymentStatus.PAID
+    booking.updated_at = datetime.now(timezone.utc)
+    notif_svc.notify(
+        db,
+        booking.customer_id,
+        "payment_received",
+        "Payment received",
+        f"{booking.booking_number} · {booking.worker.display_name} confirmed {booking.payment_method.value} payment of Rs {booking.total_amount}",
+        related_entity_type="booking",
+        related_entity_id=booking.id,
+    )
+    db.commit()
+    db.refresh(booking)
+    return booking
+
+
 def get_booking_or_404(db: Session, booking_id: uuid.UUID) -> Booking:
     booking = db.execute(
         select(Booking)
@@ -429,3 +471,74 @@ def transition_booking(db: Session, booking: Booking, action: str, actor: User):
     db.commit()
     db.refresh(booking)
     return booking
+
+
+# ---------- reviews ----------
+
+def create_review(db: Session, customer: User, data) -> Review:
+    booking = get_booking_or_404(db, data.booking_id)
+    if booking.customer_id != customer.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
+    if booking.status != BookingStatus.COMPLETED:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only completed bookings can be reviewed")
+    existing = db.execute(select(Review).where(Review.booking_id == booking.id)).scalar_one_or_none()
+    if existing:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This booking already has a review")
+    review = Review(
+        booking_id=booking.id,
+        customer_id=customer.id,
+        worker_id=booking.worker_id,
+        rating=data.rating,
+        comment=data.comment,
+    )
+    db.add(review)
+    db.flush()  # make the new review visible to the aggregate below
+    # Recompute the worker's public rating aggregate.
+    profile = db.get(WorkerProfile, booking.worker_id)
+    rows = db.execute(
+        select(func.avg(Review.rating), func.count(Review.id)).where(Review.worker_id == booking.worker_id)
+    ).one()
+    profile.average_rating = Decimal(str(round(float(rows[0] or 0), 2)))
+    profile.total_reviews = int(rows[1] or 0)
+    notif_svc.notify(
+        db,
+        profile.user_id,
+        "review_received",
+        "New review",
+        f"{customer.full_name} rated you {data.rating}/5",
+        related_entity_type="booking",
+        related_entity_id=booking.id,
+    )
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This booking already has a review")
+    db.refresh(review)
+    return review
+
+
+def list_worker_reviews(db: Session, worker_profile_id: uuid.UUID, page: int, page_size: int) -> dict:
+    stmt = (
+        select(Review)
+        .where(Review.worker_id == worker_profile_id)
+        .order_by(Review.created_at.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    rows = db.execute(stmt).scalars().all()
+    total = db.execute(select(func.count(Review.id)).where(Review.worker_id == worker_profile_id)).scalar_one()
+    return {"items": rows, "total": total, "page": page, "page_size": page_size}
+
+
+def review_response(review: Review) -> dict:
+    return {
+        "id": review.id,
+        "booking_id": review.booking_id,
+        "customer_id": review.customer_id,
+        "customer_name": review.customer.full_name if review.customer else "Customer",
+        "worker_id": review.worker_id,
+        "rating": review.rating,
+        "comment": review.comment,
+        "created_at": review.created_at.isoformat() if review.created_at else None,
+    }
