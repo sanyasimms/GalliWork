@@ -25,6 +25,25 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
 
+    @property
+    def sqlalchemy_url(self) -> str:
+        """DATABASE_URL normalized for SQLAlchemy + psycopg 3.
+
+        Neon (and most hosted Postgres) hands out bare
+        ``postgresql://`` URLs, which SQLAlchemy would resolve to the
+        psycopg2 dialect — not installed here. Rewrite to the psycopg 3
+        dialect and enforce SSL for Neon hosts.
+        """
+        url = self.DATABASE_URL
+        for prefix in ("postgresql://", "postgres://"):
+            if url.startswith(prefix):
+                url = "postgresql+psycopg://" + url[len(prefix):]
+                break
+        if "neon.tech" in url and "sslmode" not in url:
+            sep = "&" if "?" in url else "?"
+            url += f"{sep}sslmode=require"
+        return url
+
 
 @lru_cache
 def get_settings() -> Settings:
