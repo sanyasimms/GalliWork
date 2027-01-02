@@ -194,3 +194,28 @@ class BookingItem(Base):
     details: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
     booking = relationship("Booking", back_populates="items")
+
+
+class Review(Base):
+    """One review per completed booking — customer rates the worker."""
+
+    __tablename__ = "reviews"
+    __table_args__ = (UniqueConstraint("booking_id", name="uq_review_booking"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    booking_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("bookings.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    customer_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    worker_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("worker_profiles.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    booking = relationship("Booking")
+    customer = relationship("User")
+    worker = relationship("WorkerProfile")

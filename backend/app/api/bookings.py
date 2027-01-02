@@ -100,3 +100,11 @@ def reject_booking(booking_id: uuid.UUID, user: User = Depends(get_current_user)
 def complete_booking(booking_id: uuid.UUID, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     booking = _get_accessible_booking(db, booking_id, user)
     return commerce_svc.booking_response(commerce_svc.transition_booking(db, booking, "complete", user))
+
+
+@router.patch("/{booking_id}/payment", response_model=BookingResponse)
+def record_payment(booking_id: uuid.UUID, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Assigned worker confirms cash/UPI was collected. GalliWork never
+    processes money — this only records that the worker was paid."""
+    booking = commerce_svc.get_booking_or_404(db, booking_id)
+    return commerce_svc.booking_response(commerce_svc.mark_payment_received(db, booking, user))

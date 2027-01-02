@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.models.catalog import Category, Service
 from app.schemas.catalog import CategoryUpdate, ServiceUpdate
+from app.services.helpers import clean_update_data
 
 
 def get_category_or_404(db: Session, category_id: uuid.UUID, *, include_inactive: bool = False) -> Category:
@@ -58,7 +59,7 @@ def create_category(db: Session, data) -> Category:
 
 
 def update_category(db: Session, category: Category, data: CategoryUpdate) -> Category:
-    changes = data.model_dump(exclude_unset=True)
+    changes = clean_update_data(Category, data.model_dump(exclude_unset=True))
     new_name = changes.get("name", category.name)
     new_slug = changes.get("slug", category.slug)
     if new_name != category.name or new_slug != category.slug:
@@ -90,7 +91,7 @@ def create_service(db: Session, data) -> Service:
 
 
 def update_service(db: Session, service: Service, data: ServiceUpdate) -> Service:
-    changes = data.model_dump(exclude_unset=True)
+    changes = clean_update_data(Service, data.model_dump(exclude_unset=True))
     if "name" in changes:
         _check_service_unique(db, service.category_id, changes["name"], exclude_id=service.id)
     for field, value in changes.items():

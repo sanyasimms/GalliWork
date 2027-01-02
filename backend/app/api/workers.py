@@ -140,6 +140,7 @@ def public_worker_services(worker_id: uuid.UUID, db: Session = Depends(get_db)):
     ).all()
     return [
         PublicWorkerServiceResponse(
+            id=ws.id,
             service_id=svc.id,
             service_name=svc.name,
             category_name=cat.name if cat else None,

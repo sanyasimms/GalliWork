@@ -31,6 +31,7 @@ class WorkerProfileUpdate(BaseModel):
     bio: str | None = None
     profile_image: str | None = Field(default=None, max_length=500)
     experience: str | None = Field(default=None, max_length=120)
+    availability: dict | None = None
 
 
 class WorkerProfileResponse(WorkerProfileBase):
@@ -42,6 +43,7 @@ class WorkerProfileResponse(WorkerProfileBase):
     rejection_reason: str | None
     average_rating: Decimal
     total_reviews: int
+    availability: dict | None = None
     created_at: datetime
 
 
@@ -57,6 +59,7 @@ class PublicWorkerResponse(BaseModel):
     experience: str | None
     average_rating: Decimal
     total_reviews: int
+    availability: dict | None = None
 
 
 class WorkerServiceBase(BaseModel):
@@ -89,6 +92,7 @@ class WorkerServiceUpdate(BaseModel):
 class PublicWorkerServiceResponse(BaseModel):
     """Public view of a worker's offering — service details + price,
     no internal worker_id linkage exposed beyond the profile id."""
+    id: uuid.UUID  # WorkerService PK — required by POST /cart/items
     service_id: uuid.UUID
     service_name: str
     category_name: str | None = None

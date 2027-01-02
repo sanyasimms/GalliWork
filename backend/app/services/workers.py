@@ -16,6 +16,7 @@ from app.schemas.worker import (
     WorkerServiceCreate,
 )
 from app.services import notifications as notif_svc
+from app.services.helpers import clean_update_data
 
 
 def get_profile_for_user(db: Session, user: User) -> WorkerProfile | None:
@@ -49,7 +50,7 @@ def create_profile(db: Session, user: User, data) -> WorkerProfile:
 
 
 def update_profile(db: Session, profile: WorkerProfile, data: WorkerProfileUpdate) -> WorkerProfile:
-    for field, value in data.model_dump(exclude_unset=True).items():
+    for field, value in clean_update_data(WorkerProfile, data.model_dump(exclude_unset=True)).items():
         setattr(profile, field, value)
     db.commit()
     db.refresh(profile)
@@ -103,7 +104,7 @@ def add_worker_service(db: Session, profile: WorkerProfile, data: WorkerServiceC
 
 
 def update_worker_service(db: Session, ws: WorkerService, data: WorkerServiceUpdate) -> WorkerService:
-    for field, value in data.model_dump(exclude_unset=True).items():
+    for field, value in clean_update_data(WorkerService, data.model_dump(exclude_unset=True)).items():
         setattr(ws, field, value)
     db.commit()
     db.refresh(ws)
@@ -152,7 +153,7 @@ def get_location_or_404(db: Session, profile: WorkerProfile, loc_id: uuid.UUID) 
 
 
 def update_location(db: Session, loc: WorkerLocation, data: WorkerLocationUpdate) -> WorkerLocation:
-    changes = data.model_dump(exclude_unset=True)
+    changes = clean_update_data(WorkerLocation, data.model_dump(exclude_unset=True))
     for field, value in changes.items():
         setattr(loc, field, value)
     if changes.get("is_primary"):

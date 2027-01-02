@@ -11,6 +11,7 @@ from app.models.commerce import (
     OrderStatus,
     PaymentMethod,
     PaymentStatus,
+    Review,
 )
 from app.models.location import CustomerAddress, WorkerLocation
 from app.models.notification import Notification
