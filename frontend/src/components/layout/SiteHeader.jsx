@@ -22,9 +22,20 @@ export default function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
-  const { notifications, currentUser, authUser, logout, role, markNotificationRead, markAllNotificationsRead, activeAddress, cartCount, catalogCategories, isApiCustomerSession, apiNotifications, apiUnreadNotifs, markApiNotifRead, markAllApiNotifsRead } = useApp();
+  const { notifications, currentUser, authUser, apiUser, logout, role, markNotificationRead, markAllNotificationsRead, activeAddress, cartCount, catalogCategories, isApiCustomerSession, apiNotifications, apiUnreadNotifs, markApiNotifRead, markAllApiNotifsRead } = useApp();
   const [addressOpen, setAddressOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+
+  // navUser unifies mock sessions (authUser) and real JWT sessions (apiUser)
+  // so the header shows the correct state for every signed-in role.
+  const navUser = authUser || (apiUser ? {
+    id: apiUser.id,
+    name: apiUser.full_name || apiUser.phone || "Account",
+    phone: apiUser.phone || "",
+    role: apiUser.role,
+  } : null);
+  // Cart + notifications are customer-only features.
+  const isCustomer = navUser?.role === "customer";
 
   const userNotifications = useMemo(
     () => isApiCustomerSession ? apiNotifications.slice(0, 6) : notifications.filter((n) => n.for === currentUser.id || n.for === role).slice(0, 6),
@@ -34,8 +45,8 @@ export default function SiteHeader() {
 
   // Role-aware logo target: workers → partner portal, admins → admin console,
   // customers and guests → public homepage (unchanged behaviour).
-  const logoHome = authUser?.role === "worker" ? PORTAL_HOME.worker
-    : authUser?.role === "admin" ? PORTAL_HOME.admin
+  const logoHome = navUser?.role === "worker" ? PORTAL_HOME.worker
+    : navUser?.role === "admin" ? PORTAL_HOME.admin
     : "/";
 
   return (
@@ -69,17 +80,28 @@ export default function SiteHeader() {
           </button>
         </div>
 
-        {/* RIGHT — partner CTA + services + cart + notifications + profile */}
+        {/* RIGHT — guest CTAs / customer tools / account */}
         <div className="ml-auto hidden shrink-0 items-center gap-1 xl:flex">
-          <Link
-            to="/partner/signup"
-            className="mr-1 rounded-btn border border-gw-navy/25 px-3.5 py-2 text-sm font-bold text-gw-navy transition-colors hover:bg-gw-navy hover:text-gw-cream"
-          >
-            Become a Partner
-          </Link>
+          {!navUser && (
+            <>
+              <Link
+                to="/partner/signup"
+                className="mr-1 rounded-btn border border-gw-navy/25 px-3.5 py-2 text-sm font-bold text-gw-navy transition-colors hover:bg-gw-navy hover:text-gw-cream"
+              >
+                Become a Partner
+              </Link>
+              <Link
+                to="/login"
+                className="mr-2 rounded-btn bg-gw-navy px-4 py-2 text-sm font-bold text-gw-cream transition-colors hover:bg-gw-navy-dark"
+              >
+                Sign In
+              </Link>
+            </>
+          )}
           <ServicesMenu onNavigate={() => setOpen(false)} />
 
-          {/* Cart */}
+          {/* Cart — customers only */}
+          {isCustomer && (
           <button
             onClick={() => setCartOpen(true)}
             className="relative rounded-btn p-2 text-gw-navy hover:bg-gw-sand/60"
@@ -92,8 +114,10 @@ export default function SiteHeader() {
               </span>
             )}
           </button>
+          )}
 
-          {/* Notifications */}
+          {/* Notifications — customers only */}
+          {isCustomer && (
           <div className="relative">
             <button onClick={() => setBellOpen((v) => !v)} className="relative rounded-btn p-2 text-gw-body hover:bg-gw-sand/60" aria-label="Notifications">
               <Bell size={19} />
@@ -123,32 +147,27 @@ export default function SiteHeader() {
               </>
             )}
           </div>
+          )}
 
-          {/* Account menu */}
+          {/* Account menu — signed-in users only (guests get Sign In + Partner) */}
+          {navUser && (
           <div className="relative">
-            {authUser ? (
-              <button onClick={() => setAccountOpen((v) => !v)} className="flex items-center gap-2 rounded-btn py-1 pl-1 pr-2 hover:bg-gw-sand/60" aria-label="Account menu">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gw-navy text-sm font-bold text-gw-cream">
-                  {authUser.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
-                </span>
-                <ChevronDown size={15} className="text-gw-muted" />
-              </button>
-            ) : (
-              <button onClick={() => setAccountOpen((v) => !v)} className="flex h-9 w-9 items-center justify-center rounded-full border border-gw-border bg-gw-surface text-gw-navy hover:bg-gw-sand/60" aria-label="Account menu">
-                <User size={17} />
-              </button>
-            )}
+            <button onClick={() => setAccountOpen((v) => !v)} className="flex items-center gap-2 rounded-btn py-1 pl-1 pr-2 hover:bg-gw-sand/60" aria-label="Account menu">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gw-navy text-sm font-bold text-gw-cream">
+                {navUser.name.split(" ").map((p) => p[0]).slice(0, 2).join("")}
+              </span>
+              <ChevronDown size={15} className="text-gw-muted" />
+            </button>
             {accountOpen && (
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setAccountOpen(false)} />
                 <div className="absolute right-0 z-20 mt-2 w-60 rounded-card border border-gw-border bg-gw-surface py-2 shadow-pop">
-                  {authUser ? (
-                    <>
+                  <>
                       <div className="border-b border-gw-border px-4 py-2.5">
-                        <div className="text-sm font-bold text-gw-navy">{authUser.name}</div>
-                        <div className="text-xs text-gw-muted">{authUser.phone} · {authUser.role}</div>
+                        <div className="text-sm font-bold text-gw-navy">{navUser.name}</div>
+                        <div className="text-xs text-gw-muted">{navUser.phone} · {navUser.role}</div>
                       </div>
-                      {authUser.role === "customer" && (
+                      {navUser.role === "customer" && (
                         <>
                           <Link to="/customer/profile" onClick={() => setAccountOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-gw-body hover:bg-gw-cream"><User size={15} /> Profile</Link>
                           <Link to="/customer/bookings" onClick={() => setAccountOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-gw-body hover:bg-gw-cream"><Briefcase size={15} /> My bookings</Link>
@@ -156,8 +175,11 @@ export default function SiteHeader() {
                           <Link to="/customer/subscriptions" onClick={() => setAccountOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-gw-body hover:bg-gw-cream"><Briefcase size={15} /> Subscriptions</Link>
                         </>
                       )}
-                      {authUser.role === "worker" && (
+                      {navUser.role === "worker" && (
                         <Link to="/partner" onClick={() => setAccountOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-gw-body hover:bg-gw-cream"><Briefcase size={15} /> Worker portal</Link>
+                      )}
+                      {navUser.role === "admin" && (
+                        <Link to="/admin" onClick={() => setAccountOpen(false)} className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-gw-body hover:bg-gw-cream"><Briefcase size={15} /> Admin console</Link>
                       )}
                       <button
                         onClick={() => { logout(); setAccountOpen(false); }}
@@ -165,29 +187,25 @@ export default function SiteHeader() {
                       >
                         Sign out
                       </button>
-                    </>
-                  ) : (
-                    <div className="p-2">
-                      <Link to="/login" onClick={() => setAccountOpen(false)} className="block rounded-btn px-4 py-2.5 text-center text-sm font-bold text-gw-navy hover:bg-gw-cream">Log in</Link>
-                      <Link to="/signup" onClick={() => setAccountOpen(false)} className="mt-1 block rounded-btn bg-gw-navy px-4 py-2.5 text-center text-sm font-bold text-gw-cream hover:bg-gw-navy-dark">Create account</Link>
-                      <p className="mt-2 px-2 text-center text-[11px] text-gw-muted">Customer or worker — phone + OTP</p>
-                    </div>
-                  )}
+                  </>
                 </div>
               </>
             )}
           </div>
+          )}
         </div>
 
         <div className="ml-auto flex items-center gap-1 xl:hidden">
-          <button onClick={() => setCartOpen(true)} className="relative rounded-btn p-2 text-gw-navy hover:bg-gw-sand/60" aria-label="Open cart">
-            <ShoppingCart size={20} />
-            {cartCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gw-navy px-1 text-[10px] font-bold text-gw-cream">
-                {cartCount}
-              </span>
-            )}
-          </button>
+          {isCustomer && (
+            <button onClick={() => setCartOpen(true)} className="relative rounded-btn p-2 text-gw-navy hover:bg-gw-sand/60" aria-label="Open cart">
+              <ShoppingCart size={20} />
+              {cartCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gw-navy px-1 text-[10px] font-bold text-gw-cream">
+                  {cartCount}
+                </span>
+              )}
+            </button>
+          )}
           <button className="rounded-btn p-2 text-gw-body hover:bg-gw-sand/60" onClick={() => setOpen(!open)} aria-label="Menu">
             {open ? <X size={22} /> : <Menu size={22} />}
           </button>
@@ -227,6 +245,26 @@ export default function SiteHeader() {
             <Link to="/partner/signup" onClick={() => setOpen(false)} className="rounded-btn bg-gw-navy px-3 py-2.5 text-center text-sm font-semibold text-gw-cream">
               Become a Partner
             </Link>
+            {!navUser && (
+              <Link to="/login" onClick={() => setOpen(false)} className="rounded-btn border border-gw-navy/25 px-3 py-2.5 text-center text-sm font-semibold text-gw-navy">
+                Sign In
+              </Link>
+            )}
+            {navUser?.role === "worker" && (
+              <Link to="/partner" onClick={() => setOpen(false)} className="rounded-btn bg-gw-surface px-3 py-2.5 text-center text-sm font-semibold text-gw-navy">
+                Worker portal
+              </Link>
+            )}
+            {navUser?.role === "admin" && (
+              <Link to="/admin" onClick={() => setOpen(false)} className="rounded-btn bg-gw-surface px-3 py-2.5 text-center text-sm font-semibold text-gw-navy">
+                Admin console
+              </Link>
+            )}
+            {navUser?.role === "customer" && (
+              <Link to="/customer/profile" onClick={() => setOpen(false)} className="rounded-btn bg-gw-surface px-3 py-2.5 text-center text-sm font-semibold text-gw-navy">
+                My account
+              </Link>
+            )}
           </div>
         </div>
       )}

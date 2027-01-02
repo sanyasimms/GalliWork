@@ -1,17 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
-  Search, MapPin, ArrowRight, ChevronDown, BadgeCheck, Star,
+  Search, ArrowRight, BadgeCheck, Star,
   Wrench, MessageCircle, Banknote, ShieldCheck, Clock,
 } from "lucide-react";
 import { useApp } from "../../store/AppContext";
 import WorkerCard from "../../components/WorkerCard";
-import AddressModal from "../../components/address/AddressModal";
 import CategoryArt from "../../components/ui/CategoryArt";
 import CategoryScene from "../../components/illustrations/CategoryScene";
 import PromoArt from "../../components/illustrations/PromoArt";
 import Button from "../../components/ui/Button";
-import { shortAddress } from "../../lib/geo";
 import { workersApi } from "../../lib/api";
 import { mapWorker, categorySlugByName } from "../../lib/workers";
 import { cx } from "../../components/ui/cx";
@@ -22,6 +20,13 @@ const SHORT_NAMES = {
   act: "AC Repair", ro: "RO Repair", appliance: "Appliance Repair",
   cobblers: "Cobblers", laundry: "Laundry", cooks: "Home Cooks",
   painters: "Painting", mobile: "Mobile Repair",
+};
+
+// Per-category tile tints for the featured-card visuals (matches CategoryArt).
+const CAT_TINTS = {
+  plumbers: "bg-gw-sky", electricians: "bg-gw-butter", carpenters: "bg-gw-peach",
+  tailors: "bg-gw-rose", ironing: "bg-gw-sand", laundry: "bg-gw-lilac",
+  maids: "bg-gw-mint", cooks: "bg-gw-peach", appliance: "bg-gw-lilac",
 };
 
 // Featured marketplace tiles — each groups real catalog categories and links
@@ -63,12 +68,11 @@ function HScroll({ children }) {
 
 export default function Landing() {
   const {
-    activeAddress, catalogCategories, catalogStatus,
+    catalogCategories, catalogStatus,
   } = useApp();
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [suggestOpen, setSuggestOpen] = useState(false);
-  const [addressOpen, setAddressOpen] = useState(false);
   const searchRef = useRef(null);
 
   const activeCategories = useMemo(
@@ -146,58 +150,35 @@ export default function Landing() {
     <div className="pb-14">
       {/* ================= HERO ================= */}
       <section className="bg-gw-navy text-gw-cream">
-        <div className="mx-auto max-w-7xl px-4 pb-14 pt-10 sm:px-6 lg:grid lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-12 lg:pb-20 lg:pt-16">
+        <div className="mx-auto max-w-7xl px-4 pb-12 pt-9 sm:px-6 lg:grid lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-12 lg:pb-16 lg:pt-12">
           {/* Copy + search */}
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-gw-cream/25 bg-gw-cream/10 px-3 py-1 text-xs font-bold">
               <ShieldCheck size={13} className="text-gw-sand" /> Verified local professionals · zero commission
             </span>
-            <h1 className="mt-4 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
+            <h1 className="mt-4 text-4xl font-extrabold leading-[1.08] tracking-tight text-gw-cream sm:text-5xl lg:text-[3.4rem]">
               Your neighbourhood,<br />taken care of.
             </h1>
             <p className="mt-3 max-w-lg text-base text-gw-cream/75 sm:text-lg">
               Find trusted professionals for everything your home needs.
             </p>
 
-            {/* Location + service search — two prominent controls */}
-            <form onSubmit={submitSearch} className="relative mt-7">
-              <div className="flex flex-col gap-2 rounded-3xl bg-gw-cream p-2 shadow-pop sm:flex-row sm:items-stretch">
-                {/* Location selector */}
-                <button
-                  type="button"
-                  onClick={() => setAddressOpen(true)}
-                  className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left transition-colors hover:bg-gw-sand/40 sm:w-64 sm:shrink-0"
-                  aria-label="Select your location"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gw-navy text-gw-cream">
-                    <MapPin size={18} />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[10px] font-bold uppercase tracking-wider text-gw-muted">
-                      {activeAddress?.label || "Location"}
-                    </span>
-                    <span className="block truncate text-sm font-bold text-gw-navy">
-                      {activeAddress ? shortAddress(activeAddress) : "Select your location"}
-                    </span>
-                  </span>
-                  <ChevronDown size={16} className="ml-auto shrink-0 text-gw-muted" />
-                </button>
-
-                <div className="hidden w-px self-stretch bg-gw-border sm:block" />
-
-                {/* Service search */}
-                <div ref={searchRef} className="relative flex min-w-0 flex-1 items-center gap-3 px-3 py-1.5">
-                  <Search size={19} className="shrink-0 text-gw-muted" />
-                  <input
-                    value={query}
-                    onChange={(e) => { setQuery(e.target.value); setSuggestOpen(true); }}
-                    onFocus={() => setSuggestOpen(true)}
-                    placeholder="Search for a service or worker…"
-                    className="w-full bg-transparent py-2.5 text-base font-medium text-gw-navy placeholder:font-normal placeholder:text-gw-muted focus:outline-none"
-                    aria-label="Search services or workers"
-                  />
-                  <Button type="submit" className="hidden shrink-0 rounded-xl px-6 sm:inline-flex">Search</Button>
-                </div>
+            {/* Service search — location lives in the global header */}
+            <form onSubmit={submitSearch} className="relative mt-6">
+              <div
+                ref={searchRef}
+                className="flex items-center gap-3 rounded-3xl bg-gw-cream p-2 pl-5 shadow-pop"
+              >
+                <Search size={20} className="shrink-0 text-gw-muted" />
+                <input
+                  value={query}
+                  onChange={(e) => { setQuery(e.target.value); setSuggestOpen(true); }}
+                  onFocus={() => setSuggestOpen(true)}
+                  placeholder="Search for a service or worker…"
+                  className="w-full bg-transparent py-3 text-base font-medium text-gw-navy placeholder:font-normal placeholder:text-gw-muted focus:outline-none"
+                  aria-label="Search services or workers"
+                />
+                <Button type="submit" className="hidden shrink-0 rounded-2xl px-7 sm:inline-flex">Search</Button>
               </div>
 
               {/* Suggestions */}
@@ -229,26 +210,29 @@ export default function Landing() {
               )}
             </form>
 
-            {/* Popular quick searches */}
+            {/* Popular quick searches — real category shortcuts */}
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-gw-cream/60">Popular:</span>
-              {["Plumber", "AC repair", "Tailor", "Maid", "Electrician"].map((t) => (
+              {[
+                ["Plumbing", "plumbers"], ["AC Repair", "act"], ["Tailor", "tailors"],
+                ["Maid", "maids"], ["Electrician", "electricians"],
+              ].filter(([, id]) => catById[id]).map(([label, id]) => (
                 <button
-                  key={t}
+                  key={id}
                   type="button"
-                  onClick={() => navigate(`/discover?q=${encodeURIComponent(t)}`)}
+                  onClick={() => navigate(`/discover?category=${id}`)}
                   className="rounded-full border border-gw-cream/25 bg-gw-cream/10 px-3 py-1.5 text-xs font-semibold text-gw-cream transition-colors hover:bg-gw-cream/20"
                 >
-                  {t}
+                  {label}
                 </button>
               ))}
             </div>
           </div>
 
           {/* Hero visual — composed brand illustration (no stock photos) */}
-          <div className="relative mx-auto hidden w-full max-w-md lg:block" aria-hidden>
-            <div className="relative overflow-hidden rounded-[2rem] border border-gw-cream/15 bg-gw-cream/10 p-8">
-              <PromoArt kind="workers" className="mx-auto h-56 w-56" />
+          <div className="relative mx-auto hidden w-full max-w-lg lg:block" aria-hidden>
+            <div className="relative overflow-hidden rounded-[2rem] border border-gw-cream/15 bg-gw-cream/10 p-6">
+              <PromoArt kind="workers" className="mx-auto h-72 w-72" />
               {/* floating verified badge */}
               <div className="absolute left-5 top-5 flex items-center gap-2 rounded-2xl bg-gw-surface px-3.5 py-2.5 shadow-pop">
                 <BadgeCheck size={18} className="text-gw-navy" />
@@ -265,8 +249,8 @@ export default function Landing() {
                   <p className="text-[10px] text-gw-muted">from neighbour reviews</p>
                 </div>
               </div>
-              {/* floating category chips */}
-              <div className="absolute -bottom-4 left-8 flex items-center gap-2 rounded-2xl bg-gw-navy px-3.5 py-2.5 shadow-pop ring-1 ring-gw-cream/20">
+              {/* floating category chip */}
+              <div className="absolute bottom-5 left-5 flex items-center gap-2 rounded-2xl bg-gw-navy px-3.5 py-2.5 shadow-pop ring-1 ring-gw-cream/20">
                 <CategoryArt category={catById.plumbers || { id: "plumbers" }} size="sm" />
                 <span className="text-xs font-bold text-gw-cream">Plumber · ₹300 visit</span>
               </div>
@@ -278,35 +262,34 @@ export default function Landing() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         {/* ================= FEATURED SERVICE CARDS ================= */}
         {featuredCards.length > 0 && (
-          <section className="-mt-8 relative z-10">
+          <section className="relative z-10 -mt-5">
             <div className="grid gap-4 md:grid-cols-3">
               {featuredCards.map((f) => (
                 <Link
                   key={f.title}
                   to={`/discover?category=${f.cats.join(",")}`}
-                  className="group relative overflow-hidden rounded-[1.75rem] border border-gw-border bg-gw-surface p-6 shadow-pop transition-all hover:-translate-y-1"
+                  className="group relative flex flex-col rounded-[1.75rem] border border-gw-border bg-gw-surface p-6 shadow-pop transition-all hover:-translate-y-1"
                 >
-                  {/* illustration row */}
-                  <div className="flex items-end justify-between gap-2">
-                    <div className={cx("flex h-28 flex-1 items-center justify-center rounded-2xl", f.tint)}>
-                      <div className="flex items-end">
-                        {f.cats.slice(0, 3).map((id, i) => (
-                          <div
-                            key={id}
-                            className={cx("h-16 w-16 overflow-hidden rounded-2xl bg-gw-surface/80 shadow-card", i > 0 && "-ml-4")}
-                            style={{ zIndex: 3 - i }}
-                          >
-                            <CategoryScene id={id} className="h-full w-full p-1" />
-                          </div>
-                        ))}
+                  {/* illustration row — one distinct tinted scene per category */}
+                  <div className={cx("flex h-40 shrink-0 items-center justify-center gap-4 rounded-2xl", f.tint)}>
+                    {f.cats.slice(0, 3).map((id) => (
+                      <div key={id} className="flex flex-col items-center gap-1.5">
+                        <span className={cx("flex h-24 w-24 items-center justify-center rounded-2xl shadow-card", CAT_TINTS[id] || "bg-gw-surface/90")}>
+                          <CategoryScene id={id} className="h-20 w-20" />
+                        </span>
+                        <span className="max-w-24 truncate text-center text-[10px] font-bold text-gw-navy/70">{SHORT_NAMES[id] || catById[id]?.name}</span>
                       </div>
+                    ))}
+                  </div>
+                  <div className="mt-5 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-lg font-extrabold text-gw-navy">{f.title}</h3>
+                      <p className="mt-1 text-sm text-gw-muted">{f.sub}</p>
                     </div>
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gw-navy text-gw-cream transition-transform group-hover:translate-x-1">
-                      <ArrowRight size={17} />
+                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gw-navy text-gw-cream transition-transform group-hover:translate-x-1">
+                      <ArrowRight size={16} />
                     </span>
                   </div>
-                  <h3 className="mt-5 text-lg font-extrabold text-gw-navy">{f.title}</h3>
-                  <p className="mt-1 text-sm text-gw-muted">{f.sub}</p>
                   <p className="mt-3 text-xs font-bold text-gw-navy">
                     {f.cats.map((id) => SHORT_NAMES[id] || catById[id]?.name).join(" · ")}
                   </p>
@@ -457,7 +440,6 @@ export default function Landing() {
         </section>
       </div>
 
-      <AddressModal open={addressOpen} onClose={() => setAddressOpen(false)} />
     </div>
   );
 }

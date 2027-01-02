@@ -1,7 +1,10 @@
 import React from "react";
 import { Person, Tool, INK, SKIN, HAIR, SHIRTS } from "./Person";
 
-// 14 cohesive category scenes, viewBox 0 0 64 64.
+// 14 cohesive category scenes.
+// viewBox is padded beyond the nominal 64x64 art area because scene artwork
+// (heads, tools) is authored up to y=-17 / x=67 — the old "0 0 64 64" box was
+// cropping it. Content union measured live: x 0..67, y -17..64.
 // Navy outlines, warm fills, consistent proportions.
 
 const CREAM = "#f7f1e7";
@@ -15,7 +18,7 @@ const INKLT = "#424b5a";
 
 function Scene({ children }) {
   return (
-    <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden>
+    <svg viewBox="-4 -22 76 90" className="h-full w-full" aria-hidden>
       {children}
     </svg>
   );
