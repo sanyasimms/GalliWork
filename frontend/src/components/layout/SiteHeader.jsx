@@ -69,8 +69,14 @@ export default function SiteHeader() {
           </button>
         </div>
 
-        {/* RIGHT — services + cart + notifications + profile */}
+        {/* RIGHT — partner CTA + services + cart + notifications + profile */}
         <div className="ml-auto hidden shrink-0 items-center gap-1 xl:flex">
+          <Link
+            to="/partner/signup"
+            className="mr-1 rounded-btn border border-gw-navy/25 px-3.5 py-2 text-sm font-bold text-gw-navy transition-colors hover:bg-gw-navy hover:text-gw-cream"
+          >
+            Become a Partner
+          </Link>
           <ServicesMenu onNavigate={() => setOpen(false)} />
 
           {/* Cart */}
@@ -217,6 +223,9 @@ export default function SiteHeader() {
             </Link>
             <Link to="/emergency" onClick={() => setOpen(false)} className="rounded-btn bg-gw-surface px-3 py-2.5 text-center text-sm font-semibold text-gw-navy">
               Emergency
+            </Link>
+            <Link to="/partner/signup" onClick={() => setOpen(false)} className="rounded-btn bg-gw-navy px-3 py-2.5 text-center text-sm font-semibold text-gw-cream">
+              Become a Partner
             </Link>
           </div>
         </div>

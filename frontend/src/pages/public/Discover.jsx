@@ -60,8 +60,12 @@ export default function Discover() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [draft, setDraft] = useState(null);
 
-  const category = params.get("category") || "all";
-  const categoryUuid = category !== "all" ? catalogCategories.find((c) => c.id === category)?._uuid || null : null;
+  // ?category= accepts a comma-separated list (featured landing cards group
+  // several categories). Server-side filtering only works for a single slug.
+  const categoryParam = params.get("category") || "all";
+  const categoryList = categoryParam === "all" ? [] : categoryParam.split(",").map((s) => s.trim()).filter(Boolean);
+  const category = categoryList[0] || "all";
+  const categoryUuid = categoryList.length === 1 ? catalogCategories.find((c) => c.id === categoryList[0])?._uuid || null : null;
 
   // Fetch verified workers from the backend; q + category_id + locality go
   // server-side, radius/price/rating/availability stay client-side.
@@ -101,7 +105,7 @@ export default function Discover() {
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     let list = workers.filter((w) => {
-      if (category !== "all" && !w.categories.includes(category)) return false;
+      if (categoryList.length && !categoryList.some((c) => w.categories.includes(c))) return false;
       if (custLoc) {
         // Distance-based discovery: customer coords vs worker coords,
         // bounded by both the customer's radius and the worker's service radius.
