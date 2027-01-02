@@ -1,4 +1,4 @@
-import json, urllib.request
+import json, urllib.request 
 B="http://127.0.0.1:8000/api/v1"
 def call(m,p,b=None,t=None):
     r=urllib.request.Request(B+p,method=m,data=json.dumps(b).encode() if b is not None else None,
